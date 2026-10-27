@@ -19,6 +19,7 @@
 #include "project/project.h"
 #include "fixture/fixture.h"
 #include "fixture/lasersetupdialog.h"
+#include "fixture/capability/lasercapability.h"
 #include "fixture/fixturecollection.h"
 #include "scene/scenedirection.h"
 #include "scene/sceneaxis.h"
@@ -1009,10 +1010,15 @@ void ProjectPanel::contextMenuRequested(const QPoint &t_pos)
         armAction->setCheckable(true);
         armAction->setChecked(fixture->isLaserArmed());
         connect(armAction, &QAction::toggled, fixture, &Fixture::setLaserArmed);
-        menu.addAction("Laser Setup…", this, [this, fixture](){
-            LaserSetupDialog dialog(fixture, this);
-            dialog.exec();
-        });
+        // Only lasers with a setup profile (the FB4 directly, not through
+        // QuickShow) have anything for the setup dialog to drive.
+        if(LaserCapability::find(fixture, LaserCapability::Function_SetupSizeX))
+        {
+            menu.addAction("Laser Setup…", this, [this, fixture](){
+                LaserSetupDialog dialog(fixture, this);
+                dialog.exec();
+            });
+        }
         menu.addAction("Laser Preview Folder…", this, [this, fixture](){
             const QString folder = QFileDialog::getExistingDirectory(this, "Laser Preview Folder", fixture->laserPreviewFolder());
             if(!folder.isEmpty())

@@ -1,3 +1,4 @@
+#include <QColor>
 #include <QJsonObject>
 #include <QTest>
 #include "lasertest.h"
@@ -18,6 +19,18 @@ enum : uint {
     ChPage = 13, ChCue = 14, ChCueSpeed = 15, ChDimmer = 16, ChZoom = 17,
     ChRotation = 25, ChPositionX = 27, ChPositionY = 29, ChScanRate = 31, ChStrobe = 38
 };
+
+// 0-based offsets of QuickShow's DMX input channels.
+enum : uint {
+    QsAccess = 0, QsPage = 1, QsCue = 2, QsSpeed = 3, QsFade = 4, QsZoom = 5,
+    QsSizeX = 6, QsSizeY = 7, QsAngle = 8, QsPositionX = 9, QsPositionY = 10,
+    QsVisible = 11, QsScanRate = 12, QsHue = 14
+};
+
+QString quickShowPath()
+{
+    return QStringLiteral(PHOTON_SOURCE_DIR "/core/resources/fixtures/pangolin-quickshow.json");
+}
 
 QString fb4Path()
 {
@@ -204,6 +217,84 @@ void LaserTest::positionPointSaves()
     LoadContext context{nullptr};
     loaded.readFromJson(json, context);
     QCOMPARE(loaded.getChannelValue(0).toPointF(), QPointF(0.25, -0.5));
+}
+
+// The QuickShow DMX input profile: 16 single-byte channels, a laser with no
+// setup profile, and neutral values matching QuickShow's chart defaults.
+void LaserTest::quickShowProfile()
+{
+    Fixture fixture(quickShowPath());
+    QVERIFY(fixture.isLaser());
+    QCOMPARE(fixture.dmxSize(), 16);
+    QVERIFY(!LaserCapability::find(&fixture, LaserCapability::Function_SetupSizeX));
+
+    auto *cue = LaserCapability::find(&fixture, LaserCapability::Function_QuickShowCue);
+    QVERIFY(cue);
+    QVERIFY(!cue->is16Bit());
+
+    DMXMatrix matrix(1);
+    LaserCapability::writeNeutralValues(&fixture, matrix);
+    QCOMPARE(matrix.valueInt(0, QsCue), 0);          // no cue
+    QCOMPARE(matrix.valueInt(0, QsZoom), 127);       // cue's own size
+    QCOMPARE(matrix.valueInt(0, QsSizeX), 255);      // full
+    QCOMPARE(matrix.valueInt(0, QsVisible), 255);    // all points
+    QCOMPARE(matrix.valueInt(0, QsHue), 0);          // cue's own colour
+
+    // Content and size states write QuickShow's encodings.
+    LaserContentState content;
+    content.setChannelValue(0, 3);     // page 3
+    content.setChannelValue(1, 5);     // cue 5
+    content.setChannelValue(2, 1.0);   // normal speed
+    LaserSizeState size;
+    evaluateState(content, &fixture, matrix);
+    evaluateState(size, &fixture, matrix);
+    QCOMPARE(LaserCapability::quickShowPageFromRaw(matrix.valueInt(0, QsPage)), 3);
+    QCOMPARE(LaserCapability::quickShowCueFromRaw(matrix.valueInt(0, QsCue)), 5);
+    QCOMPARE(matrix.valueInt(0, QsSpeed), 127);
+    QCOMPARE(matrix.valueInt(0, QsZoom), 127);       // zoom 1 = cue's own size
+    QCOMPARE(matrix.valueInt(0, QsSizeX), 255);
+}
+
+// Access follows arming (255 armed, 0 not); disarmed also clears the cue,
+// since on QuickShow page 0 is page 1 rather than "no output".
+void LaserTest::quickShowArming()
+{
+    Fixture fixture(quickShowPath());
+    DMXMatrix matrix(1);
+    matrix.setValue(0, QsCue, 60);
+    matrix.setValue(0, QsFade, 255);
+
+    OutputOverridesNode::applyLaserControl(&fixture, matrix);
+    QCOMPARE(matrix.valueInt(0, QsAccess), 0);
+    QCOMPARE(matrix.valueInt(0, QsCue), 0);
+    QCOMPARE(matrix.valueInt(0, QsFade), 0);
+
+    fixture.setLaserArmed(true);
+    matrix.setValue(0, QsCue, 60);
+    OutputOverridesNode::applyLaserControl(&fixture, matrix);
+    QCOMPARE(matrix.valueInt(0, QsAccess), 255);
+    QCOMPARE(matrix.valueInt(0, QsCue), 60);
+}
+
+void LaserTest::quickShowEncodings()
+{
+    for(int page = 1; page <= 9; ++page)
+        QCOMPARE(LaserCapability::quickShowPageFromRaw(LaserCapability::quickShowPageRaw(page)), page);
+    for(int cue = 1; cue <= 48; ++cue)
+        QCOMPARE(LaserCapability::quickShowCueFromRaw(LaserCapability::quickShowCueRaw(cue)), cue);
+    QCOMPARE(LaserCapability::quickShowCueRaw(0), 0);
+    QCOMPARE(LaserCapability::quickShowCueRaw(1), 33);
+
+    QCOMPARE(LaserCapability::quickShowSpeedRaw(0.0), 17);
+    QCOMPARE(LaserCapability::quickShowSpeedRaw(0.5), 64);
+    QCOMPARE(LaserCapability::quickShowSpeedRaw(2.0), 254);
+    QCOMPARE(LaserCapability::quickShowScanRateRaw(1.0), 0);      // cue's own
+    QCOMPARE(LaserCapability::quickShowScanRateRaw(0.5), 64);
+
+    QCOMPARE(LaserCapability::quickShowHueRaw(QColor(Qt::red), 0.0), 0);     // mix off: cue colour
+    QCOMPARE(LaserCapability::quickShowHueRaw(QColor(Qt::white), 1.0), 240);  // white
+    const int blue = LaserCapability::quickShowHueRaw(QColor(Qt::blue), 1.0);
+    QVERIFY(blue >= 32 && blue <= 224);
 }
 
 } // namespace photon

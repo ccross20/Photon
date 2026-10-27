@@ -219,26 +219,37 @@ void OutputOverridesNode::writeLaserNeutralValues(DMXMatrix &t_matrix)
 void OutputOverridesNode::applyLaserControl(const Fixture *t_fixture, DMXMatrix &t_matrix)
 {
     auto *mode = LaserCapability::find(t_fixture, LaserCapability::Function_Mode);
+    // QuickShow's DMX input: Access 255 opens all channels, 0 blacks out.
+    // QuickShow has no setup profile, so setup counts as not armed.
+    auto *access = LaserCapability::find(t_fixture, LaserCapability::Function_QuickShowAccess);
 
-    if(t_fixture->isLaserSetupActive())
+    if(t_fixture->isLaserSetupActive() && mode)
     {
-        if(mode)
-            mode->setRaw(LaserCapability::ModeSetup, t_matrix);
+        mode->setRaw(LaserCapability::ModeSetup, t_matrix);
         writeLaserSetupProfile(t_fixture, t_matrix);
+        if(access)
+            access->setRaw(0, t_matrix);
     }
-    else if(t_fixture->isLaserArmed())
+    else if(t_fixture->isLaserArmed() && !t_fixture->isLaserSetupActive())
     {
         if(mode)
             mode->setRaw(LaserCapability::ModeOutput, t_matrix);
+        if(access)
+            access->setRaw(255, t_matrix);
     }
     else
     {
         if(mode)
             mode->setRaw(LaserCapability::ModeOff, t_matrix);
+        if(access)
+            access->setRaw(0, t_matrix);
         for(auto *dimmer : t_fixture->findCapability<DimmerCapability*>())
             dimmer->setPercent(0.0, t_matrix);
         if(auto *page = LaserCapability::find(t_fixture, LaserCapability::Function_Page))
             page->setRaw(0, t_matrix);
+        // On QuickShow page 0 is page 1; "no cue" is what stops output.
+        if(auto *cue = LaserCapability::find(t_fixture, LaserCapability::Function_QuickShowCue))
+            cue->setRaw(0, t_matrix);
     }
 }
 

@@ -21,6 +21,9 @@ private slots:
     void contentAndStrobe();
     void centeredExtremes();
     void positionPointSaves();
+    void quickShowProfile();
+    void quickShowArming();
+    void quickShowEncodings();
 };
 
 } // namespace photon

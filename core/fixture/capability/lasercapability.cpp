@@ -1,4 +1,6 @@
+#include <algorithm>
 #include <cmath>
+#include <QColor>
 #include <QHash>
 #include "lasercapability.h"
 #include "data/dmxmatrix.h"
@@ -36,6 +38,14 @@ static LaserCapability::Function functionFromString(const QString &t_name)
         {"visiblestart", LaserCapability::Function_VisibleStart},
         {"visibleend", LaserCapability::Function_VisibleEnd},
         {"strobe", LaserCapability::Function_Strobe},
+        {"quickshowaccess", LaserCapability::Function_QuickShowAccess},
+        {"quickshowpage", LaserCapability::Function_QuickShowPage},
+        {"quickshowcue", LaserCapability::Function_QuickShowCue},
+        {"quickshowspeed", LaserCapability::Function_QuickShowSpeed},
+        {"quickshowzoom", LaserCapability::Function_QuickShowZoom},
+        {"quickshowvisiblepoints", LaserCapability::Function_QuickShowVisiblePoints},
+        {"quickshowscanrate", LaserCapability::Function_QuickShowScanRate},
+        {"quickshowhue", LaserCapability::Function_QuickShowHue},
     };
     return functions.value(t_name.toLower(), LaserCapability::Function_Unknown);
 }
@@ -142,6 +152,10 @@ int LaserCapability::neutralRaw() const
         return wide ? 32768 : 128;
     case Function_CueSpeed:
         return 100;
+    case Function_QuickShowZoom:
+        return 127;
+    case Function_QuickShowVisiblePoints:
+        return 255;
     case Function_ScanRate:
         return wide ? 65535 : 255;
     default:
@@ -169,6 +183,70 @@ LaserCapability *LaserCapability::find(const Fixture *t_fixture, Function t_func
             return capability;
     }
     return nullptr;
+}
+
+int LaserCapability::quickShowPageRaw(int t_page)
+{
+    // Bands of 16 (0-15 = page 1 ... 113-127 = page 8, 129-255 = page 9);
+    // aim mid-band.
+    return (std::clamp(t_page, 1, 9) - 1) * 16 + 8;
+}
+
+int LaserCapability::quickShowPageFromRaw(int t_raw)
+{
+    return std::clamp(t_raw / 16 + 1, 1, 9);
+}
+
+int LaserCapability::quickShowCueRaw(int t_cue)
+{
+    // 0-31 = no cue; 32-35 = cue 1, 36-39 = cue 2 ... 220-223 = cue 48.
+    if(t_cue <= 0)
+        return 0;
+    return 32 + (std::min(t_cue, 48) - 1) * 4 + 1;
+}
+
+int LaserCapability::quickShowCueFromRaw(int t_raw)
+{
+    if(t_raw < 32 || t_raw > 223)
+        return 0;
+    return (t_raw - 32) / 4 + 1;
+}
+
+int LaserCapability::quickShowSpeedRaw(double t_speed)
+{
+    // 17 = 0%, 32 = 25%, 64 = 50%, 127 = 100%, 255 = 200%: about 127 per
+    // 100%. Below 25% there's no step between 0% and 25%, so it rounds up.
+    if(t_speed <= 0.0)
+        return 17;
+    return std::clamp(int(std::lround(t_speed * 127.0)), 32, 255);
+}
+
+double LaserCapability::quickShowSpeedFromRaw(int t_raw)
+{
+    if(t_raw <= 15)
+        return 1.0;   // the cue's own speed
+    if(t_raw <= 31)
+        return 0.0;
+    return t_raw / 127.0;
+}
+
+int LaserCapability::quickShowScanRateRaw(double t_rate)
+{
+    // 0-31 = the cue's own rate; 32 = 25% ... 127 = 100%.
+    if(t_rate >= 1.0)
+        return 0;
+    return std::clamp(int(std::lround(t_rate * 127.0)), 32, 127);
+}
+
+int LaserCapability::quickShowHueRaw(const QColor &t_color, double t_mix)
+{
+    // 0-31 = the cue's own colour, 32-224 = shift to a hue, 225-255 = white.
+    if(t_mix < 0.5)
+        return 0;
+    if(t_color.hsvSaturationF() < 0.15)
+        return 240;
+    const double hue = std::max(0.0, double(t_color.hsvHueF()));
+    return std::clamp(32 + int(std::lround(hue * 192.0)), 32, 224);
 }
 
 void LaserCapability::writeNeutralValues(const Fixture *t_fixture, DMXMatrix &t_matrix)

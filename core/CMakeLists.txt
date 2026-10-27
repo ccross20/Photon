@@ -614,6 +614,7 @@ add_library(photon-core SHARED ${PROJECT_SOURCES}
     graph/node/fixture/laserstatenode.h graph/node/fixture/laserstatenode.cpp
     resources/fixtures/pangolin-fb4.json
     resources/fixtures/generic-fog-machine.json
+    resources/fixtures/pangolin-quickshow.json
     fixture/capability/fogcapability.h fixture/capability/fogcapability.cpp
     state/fogstate.h state/fogstate.cpp)
 

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <QColor>
 #include <QPointF>
@@ -23,12 +24,24 @@ LaserContentState::LaserContentState() : StateCapability(Capability_LaserContent
 
 void LaserContentState::evaluate(const StateEvaluationContext &t_context) const
 {
+    const int pageNumber = getChannelInteger(t_context, 0);
+    const int cueNumber = getChannelInteger(t_context, 1);
+    const double cueSpeed = getChannelFloat(t_context, 2);
+
     if(auto *page = laserChannel(t_context, Function::Function_Page))
-        page->setRaw(getChannelInteger(t_context, 0), t_context.dmxMatrix, t_context.strength);
+        page->setRaw(pageNumber, t_context.dmxMatrix, t_context.strength);
     if(auto *cue = laserChannel(t_context, Function::Function_Cue))
-        cue->setRaw(getChannelInteger(t_context, 1), t_context.dmxMatrix, t_context.strength);
+        cue->setRaw(cueNumber, t_context.dmxMatrix, t_context.strength);
     if(auto *speed = laserChannel(t_context, Function::Function_CueSpeed))
-        speed->setRaw(int(std::lround(getChannelFloat(t_context, 2) * 100.0)), t_context.dmxMatrix, t_context.strength);
+        speed->setRaw(int(std::lround(cueSpeed * 100.0)), t_context.dmxMatrix, t_context.strength);
+
+    // QuickShow: banded page/cue/speed words.
+    if(auto *page = laserChannel(t_context, Function::Function_QuickShowPage))
+        page->setRaw(LaserCapability::quickShowPageRaw(pageNumber), t_context.dmxMatrix);
+    if(auto *cue = laserChannel(t_context, Function::Function_QuickShowCue))
+        cue->setRaw(LaserCapability::quickShowCueRaw(cueNumber), t_context.dmxMatrix);
+    if(auto *speed = laserChannel(t_context, Function::Function_QuickShowSpeed))
+        speed->setRaw(LaserCapability::quickShowSpeedRaw(cueSpeed), t_context.dmxMatrix);
 }
 
 LaserSizeState::LaserSizeState() : StateCapability(Capability_LaserSize)
@@ -45,6 +58,10 @@ void LaserSizeState::evaluate(const StateEvaluationContext &t_context) const
 {
     if(auto *zoom = laserChannel(t_context, Function::Function_Zoom))
         zoom->setCentered(getChannelFloat(t_context, 0), t_context.dmxMatrix, t_context.strength);
+    // QuickShow zoom: 127 is the cue's own size, so full (1) lands there.
+    if(auto *zoom = laserChannel(t_context, Function::Function_QuickShowZoom))
+        zoom->setRaw(int(std::lround(std::clamp(double(getChannelFloat(t_context, 0)), 0.0, 1.0) * 127.0)),
+                     t_context.dmxMatrix, t_context.strength);
     if(auto *sizeX = laserChannel(t_context, Function::Function_SizeX))
         sizeX->setCentered(getChannelFloat(t_context, 1), t_context.dmxMatrix, t_context.strength);
     if(auto *sizeY = laserChannel(t_context, Function::Function_SizeY))
@@ -125,6 +142,9 @@ void LaserColorState::evaluate(const StateEvaluationContext &t_context) const
         blue->setPercent(color.blueF(), t_context.dmxMatrix, t_context.strength);
     if(auto *mix = laserChannel(t_context, Function::Function_ColorMix))
         mix->setPercent(getChannelFloat(t_context, 1), t_context.dmxMatrix, t_context.strength);
+    // QuickShow has a hue shift rather than RGB mixing.
+    if(auto *hue = laserChannel(t_context, Function::Function_QuickShowHue))
+        hue->setRaw(LaserCapability::quickShowHueRaw(color, getChannelFloat(t_context, 1)), t_context.dmxMatrix);
 }
 
 LaserScanRateState::LaserScanRateState() : StateCapability(Capability_LaserScanRate)
@@ -137,6 +157,8 @@ void LaserScanRateState::evaluate(const StateEvaluationContext &t_context) const
 {
     if(auto *scanRate = laserChannel(t_context, Function::Function_ScanRate))
         scanRate->setPercent(getChannelFloat(t_context, 0), t_context.dmxMatrix, t_context.strength);
+    if(auto *scanRate = laserChannel(t_context, Function::Function_QuickShowScanRate))
+        scanRate->setRaw(LaserCapability::quickShowScanRateRaw(getChannelFloat(t_context, 0)), t_context.dmxMatrix);
 }
 
 LaserVisiblePointsState::LaserVisiblePointsState() : StateCapability(Capability_LaserVisiblePoints)
@@ -152,6 +174,12 @@ void LaserVisiblePointsState::evaluate(const StateEvaluationContext &t_context) 
         start->setPercent(getChannelFloat(t_context, 0), t_context.dmxMatrix, t_context.strength);
     if(auto *end = laserChannel(t_context, Function::Function_VisibleEnd))
         end->setPercent(getChannelFloat(t_context, 1), t_context.dmxMatrix, t_context.strength);
+    // QuickShow has one "visible points" amount: what the cuts leave.
+    if(auto *visible = laserChannel(t_context, Function::Function_QuickShowVisiblePoints))
+    {
+        const double shown = std::clamp(1.0 - getChannelFloat(t_context, 0) - getChannelFloat(t_context, 1), 0.0, 1.0);
+        visible->setPercent(shown, t_context.dmxMatrix, t_context.strength);
+    }
 }
 
 LaserStrobeState::LaserStrobeState() : StateCapability(Capability_LaserStrobe)

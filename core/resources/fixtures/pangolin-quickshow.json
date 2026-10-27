@@ -1,0 +1,41 @@
+{
+  "$schema": "https://raw.githubusercontent.com/OpenLightingProject/open-fixture-library/schema-12.5.0/schemas/fixture.json",
+  "name": "QuickShow (DMX Input)",
+  "categories": ["Laser"],
+  "meta": {
+    "authors": ["Carter C"],
+    "createDate": "2026-10-20",
+    "lastModifyDate": "2026-10-20"
+  },
+  "comment": "Pangolin QuickShow's DMX input profile: Photon sends DMX to a machine running QuickShow, which drives the laser. Encodings from Pangolin's QuickShow DMX Chart (10/27/2023). No setup profile.",
+  "links": {
+    "manual": ["https://download.pangolin.com/_Files/fixtures/QuickShow_DMX_Chart.pdf"]
+  },
+  "availableChannels": {
+    "Access": { "capability": { "type": "Laser", "function": "quickshowAccess" } },
+    "Page": { "capability": { "type": "Laser", "function": "quickshowPage" } },
+    "Cue": { "capability": { "type": "Laser", "function": "quickshowCue" } },
+    "Speed": { "capability": { "type": "Laser", "function": "quickshowSpeed" } },
+    "Fade": { "capability": { "type": "Intensity" } },
+    "Zoom": { "capability": { "type": "Laser", "function": "quickshowZoom" } },
+    "X Size": { "capability": { "type": "Laser", "function": "sizeX" } },
+    "Y Size": { "capability": { "type": "Laser", "function": "sizeY" } },
+    "Z Angle": { "capability": { "type": "Laser", "function": "angle" } },
+    "X Position": { "capability": { "type": "Laser", "function": "positionX" } },
+    "Y Position": { "capability": { "type": "Laser", "function": "positionY" } },
+    "Visible Points": { "capability": { "type": "Laser", "function": "quickshowVisiblePoints" } },
+    "Scan Rate": { "capability": { "type": "Laser", "function": "quickshowScanRate" } },
+    "Unused": { "capability": { "type": "NoFunction" } },
+    "Color": { "capability": { "type": "Laser", "function": "quickshowHue" } },
+    "Reserved": { "capability": { "type": "NoFunction" } }
+  },
+  "modes": [
+    {
+      "name": "16 Channel",
+      "channels": ["Access", "Page", "Cue", "Speed", "Fade", "Zoom", "X Size", "Y Size", "Z Angle",
+                   "X Position", "Y Position", "Visible Points", "Scan Rate", "Unused", "Color", "Reserved"]
+    }
+  ],
+  "fixtureKey": "quickshow-dmx",
+  "manufacturerKey": "pangolin"
+}

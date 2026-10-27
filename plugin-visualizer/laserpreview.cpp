@@ -251,8 +251,17 @@ QImage LaserPreview::frameFor(Fixture *t_fixture, const DMXMatrix &t_dmx, float 
     m_seen.insert(t_fixture);
     LaserState &laser = m_lasers[t_fixture];
 
-    const int page = rawValue(t_fixture, Function::Function_Page, t_dmx, 0);
-    const int cue = rawValue(t_fixture, Function::Function_Cue, t_dmx, 0);
+    // FB4 (direct) or QuickShow DMX input - each laser has one or the other.
+    const bool quickShow = LaserCapability::find(t_fixture, Function::Function_QuickShowCue) != nullptr;
+    // Through QuickShow, Access below 32 is a blackout.
+    if(quickShow && rawValue(t_fixture, Function::Function_QuickShowAccess, t_dmx, 255) < 32)
+        return {};
+    const int page = quickShow
+        ? LaserCapability::quickShowPageFromRaw(rawValue(t_fixture, Function::Function_QuickShowPage, t_dmx, 0))
+        : rawValue(t_fixture, Function::Function_Page, t_dmx, 0);
+    const int cue = quickShow
+        ? LaserCapability::quickShowCueFromRaw(rawValue(t_fixture, Function::Function_QuickShowCue, t_dmx, 0))
+        : rawValue(t_fixture, Function::Function_Cue, t_dmx, 0);
     if(page <= 0 || cue <= 0)
     {
         if(!laser.cueName.isEmpty())
@@ -272,7 +281,9 @@ QImage LaserPreview::frameFor(Fixture *t_fixture, const DMXMatrix &t_dmx, float 
     if(laser.media.path.isEmpty())
         return {};
 
-    const double cueSpeed = rawValue(t_fixture, Function::Function_CueSpeed, t_dmx, 100) / 100.0;
+    const double cueSpeed = quickShow
+        ? LaserCapability::quickShowSpeedFromRaw(rawValue(t_fixture, Function::Function_QuickShowSpeed, t_dmx, 0))
+        : rawValue(t_fixture, Function::Function_CueSpeed, t_dmx, 100) / 100.0;
     setSpeed(laser.media, cueSpeed);
 
     const QImage &source = currentImage(laser.media);
@@ -301,7 +312,10 @@ QImage LaserPreview::frameFor(Fixture *t_fixture, const DMXMatrix &t_dmx, float 
     const double angle = fraction(t_fixture, Function::Function_Angle, t_dmx, 0.0) * 360.0 + laser.spin;
     // Absolute, like the setup size: +100% = full, 0 = collapsed, negative =
     // mirrored; Zoom multiplies both axes.
-    const double zoom = sizeValue(t_fixture, Function::Function_Zoom, t_dmx);
+    // QuickShow zoom: 127 = the cue's own size.
+    const double zoom = quickShow
+        ? rawValue(t_fixture, Function::Function_QuickShowZoom, t_dmx, 127) / 127.0
+        : sizeValue(t_fixture, Function::Function_Zoom, t_dmx);
     const double sizeX = zoom * sizeValue(t_fixture, Function::Function_SizeX, t_dmx);
     const double sizeY = zoom * sizeValue(t_fixture, Function::Function_SizeY, t_dmx);
     const double positionX = centered(t_fixture, Function::Function_PositionX, t_dmx);
