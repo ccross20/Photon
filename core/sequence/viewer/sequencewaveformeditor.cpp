@@ -4,14 +4,23 @@
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QMimeData>
+#include <QMenu>
+#include <QInputDialog>
+#include <QToolTip>
+#include <QContextMenuEvent>
+#include <QHash>
+#include <limits>
 #include <algorithm>
 #include <cmath>
+#include "gui/songannotator/notationstyle.h"
 #include "sequencewaveformeditor.h"
 #include "sequence/sequence.h"
 #include "sequence/cuelayer.h"
 #include "audio/songdata.h"
 
 namespace photon {
+
+using namespace notationstyle;
 
 namespace {
 
@@ -47,6 +56,19 @@ public:
     int pressX = 0;
     Range selectionRange;
     QToolButton *deleteButton = nullptr;
+
+    // Notation lane editing (see drawNotation()). Indices into the song
+    // data's sections/events; reset whenever that's replaced.
+    enum NotationDrag { NotationNone, NotationMoment, NotationEdge };
+    NotationDrag notationDrag = NotationNone;
+    int selectedEvent = -1;
+    int selectedSection = -1;
+    int dragEdge = -1;
+    double dragGrabOffset = 0.0;
+    bool showStemChanges = true;
+    // Set while this editor emits songDataChanged itself, so it doesn't
+    // reset its own selection in response.
+    bool ignoreSongDataChanged = false;
 };
 
 void SequenceWaveformEditor::Impl::clearMarkers()
@@ -62,6 +84,7 @@ SequenceWaveformEditor::SequenceWaveformEditor(Sequence *t_sequence, QWidget *t_
 {
     m_impl->sequence = t_sequence;
     setFocusPolicy(Qt::StrongFocus);
+    setMouseTracking(true);   // notation lane hover tooltips and cursors
 
     // The layered low/mid/high band overlay (see drawFeatureOverlay) replaces the
     // raw audio waveform as this view's primary visual.
@@ -98,6 +121,20 @@ void SequenceWaveformEditor::setSequence(Sequence *t_sequence)
         connect(m_impl->sequence, &Sequence::editableCueLayerChanged, this, &SequenceWaveformEditor::editableCueLayerChanged);
         connect(m_impl->sequence, &Sequence::cueLayerAdded, this, &SequenceWaveformEditor::layerAdded);
         connect(m_impl->sequence, &Sequence::cueLayerRemoved, this, &SequenceWaveformEditor::layerRemoved);
+        connect(m_impl->sequence, &Sequence::songDataChanged, this, [this, t_sequence](){
+            if(m_impl->sequence != t_sequence)
+                return;
+            if(!m_impl->ignoreSongDataChanged)
+            {
+                m_impl->selectedEvent = -1;
+                m_impl->selectedSection = -1;
+                m_impl->notationDrag = Impl::NotationNone;
+                if(SongData *songData = t_sequence->songData(); songData && totalDuration() <= 0.0)
+                    setDuration(songData->duration());
+            }
+            update();
+            emit contentChanged();
+        });
 
         // A sequence with no local file (e.g. built from a VirtualDJ-live capture of
         // a streaming track) has nothing to decode - frame the time axis from
@@ -390,7 +427,10 @@ void SequenceWaveformEditor::paintEvent(QPaintEvent *t_event)
     }
 
     if(m_impl->sequence->songData())
+    {
         drawFeatureOverlay(painter);
+        drawNotation(painter);
+    }
 
     if(m_impl->dragMode == Impl::DragSelect)
     {
@@ -477,9 +517,18 @@ void SequenceWaveformEditor::keyPressEvent(QKeyEvent *t_key)
         copyMarkers();
     else if(t_key->matches(QKeySequence::Paste))
         pasteMarkers();
-    else if(t_key->key() == Qt::Key_Delete)
+    else if(t_key->key() == Qt::Key_Delete || t_key->key() == Qt::Key_Backspace)
     {
-        deleteSelectedMarkers();
+        // A selected moment goes first; markers otherwise.
+        SongData *data = m_impl->sequence ? m_impl->sequence->songData() : nullptr;
+        if(data && m_impl->selectedEvent >= 0 && m_impl->selectedEvent < data->events().size())
+        {
+            data->events().removeAt(m_impl->selectedEvent);
+            m_impl->selectedEvent = -1;
+            notationEdited();
+        }
+        else
+            deleteSelectedMarkers();
     }
     else if(t_key->key() == Qt::Key_Insert)
     {
@@ -496,6 +545,9 @@ void SequenceWaveformEditor::keyPressEvent(QKeyEvent *t_key)
 void SequenceWaveformEditor::mousePressEvent(QMouseEvent *t_event)
 {
     WaveformWidget::mousePressEvent(t_event);
+
+    if(m_impl->sequence && notationPress(t_event))
+        return;
 
     auto x = t_event->pos().x();
     auto time = xToTime(t_event->pos().x());
@@ -624,6 +676,15 @@ void SequenceWaveformEditor::mouseMoveEvent(QMouseEvent *t_event)
 {
     WaveformWidget::mouseMoveEvent(t_event);
 
+    if(m_impl->sequence && notationMove(t_event))
+        return;
+    if(m_impl->sequence && !(t_event->buttons() & Qt::LeftButton) && m_impl->sequence->songData()->hasNotation()
+       && (momentRowRect().contains(t_event->pos()) || sectionRowRect().contains(t_event->pos())))
+    {
+        notationHover(t_event);
+        return;
+    }
+
     auto x = t_event->pos().x();
     double time = xToTime(t_event->pos().x());
     double deltaTime = time - m_impl->initialTime;
@@ -692,6 +753,9 @@ void SequenceWaveformEditor::mouseReleaseEvent(QMouseEvent *t_event)
 {
     WaveformWidget::mouseReleaseEvent(t_event);
 
+    if(m_impl->sequence && notationRelease(t_event))
+        return;
+
     if(m_impl->dragMode == Impl::DragSelect)
     {
         for(auto it = m_impl->otherMarkers.begin(); it != m_impl->otherMarkers.end();)
@@ -744,6 +808,517 @@ void SequenceWaveformEditor::resizeEvent(QResizeEvent *t_event)
 {
     WaveformWidget::resizeEvent(t_event);
     positionMarkerDeleteButton();
+}
+
+// ---- Notation lane ---------------------------------------------------------
+
+namespace {
+
+constexpr int kSectionRowHeight = 18;
+constexpr int kMomentRowHeight = 16;
+constexpr int kEdgeGrab = 4;      // px either side of a section edge
+constexpr int kMomentGrab = 5;    // px either side of a moment
+
+QString formatTime(double t_seconds)
+{
+    const int total = int(std::floor(t_seconds));
+    return QString("%1:%2.%3").arg(total / 60).arg(total % 60, 2, 10, QChar('0'))
+                              .arg(int((t_seconds - total) * 10));
+}
+
+int clampX(double t_x)
+{
+    return static_cast<int>(std::clamp(std::isfinite(t_x) ? t_x : 0.0, -1.0e6, 1.0e6));
+}
+
+} // namespace
+
+QRect SequenceWaveformEditor::sectionRowRect() const
+{
+    return QRect(0, height() - kSectionRowHeight, width(), kSectionRowHeight);
+}
+
+QRect SequenceWaveformEditor::momentRowRect() const
+{
+    return QRect(0, height() - kSectionRowHeight - kMomentRowHeight, width(), kMomentRowHeight);
+}
+
+double SequenceWaveformEditor::snapped(double t_time, bool t_toBars, Qt::KeyboardModifiers t_modifiers) const
+{
+    if(t_modifiers & Qt::AltModifier)
+        return t_time;
+    const BeatGrid &grid = m_impl->sequence->songData()->beats();
+    const QVector<double> &beats = grid.beats();
+    if(beats.isEmpty())
+        return t_time;
+
+    const int perBar = std::max(1, grid.beatsPerBar());
+    double best = t_time;
+    double bestDistance = std::numeric_limits<double>::max();
+    for(int i = 0; i < beats.size(); ++i)
+    {
+        if(t_toBars && (i + grid.barStartOffset()) % perBar != 0)
+            continue;
+        const double distance = std::abs(beats[i] - t_time);
+        if(distance < bestDistance)
+        {
+            bestDistance = distance;
+            best = beats[i];
+        }
+    }
+    return best;
+}
+
+int SequenceWaveformEditor::momentAt(const QPoint &t_pos) const
+{
+    if(!momentRowRect().contains(t_pos))
+        return -1;
+    const QVector<SongEvent> &events = m_impl->sequence->songData()->events();
+    int best = -1;
+    double bestDistance = kMomentGrab + 1;
+    for(int i = 0; i < events.size(); ++i)
+    {
+        const SongEvent &event = events[i];
+        if(isInstrument(event.type) || (isStemPresence(event.type) && !m_impl->showStemChanges))
+            continue;
+        const double x1 = timeToX(event.time);
+        const double x2 = timeToX(event.time + event.duration);
+        double distance = std::abs(t_pos.x() - x1);
+        if(event.duration > 0.0 && t_pos.x() >= x1 && t_pos.x() <= x2)
+            distance = std::min(distance, 2.0);   // inside a span, but the start marker wins
+        if(distance < bestDistance)
+        {
+            bestDistance = distance;
+            best = i;
+        }
+    }
+    return best;
+}
+
+int SequenceWaveformEditor::sectionEdgeAt(const QPoint &t_pos) const
+{
+    if(!sectionRowRect().contains(t_pos))
+        return -1;
+    const QVector<SongSection> &sections = m_impl->sequence->songData()->sections();
+    for(int i = 0; i < sections.size(); ++i)
+    {
+        if(std::abs(t_pos.x() - timeToX(sections[i].start)) <= kEdgeGrab)
+            return i;
+    }
+    if(!sections.isEmpty() && std::abs(t_pos.x() - timeToX(sections.last().end)) <= kEdgeGrab)
+        return int(sections.size());
+    return -1;
+}
+
+void SequenceWaveformEditor::drawNotation(QPainter &t_painter)
+{
+    SongData *data = m_impl->sequence->songData();
+    if(!data->hasNotation())
+        return;
+
+    const Range visible = visibleRange();
+    const QRect sectionRow = sectionRowRect();
+    const QRect momentRow = momentRowRect();
+    t_painter.fillRect(momentRow.united(sectionRow), QColor(0, 0, 0, 120));
+
+    // Sections: coloured blocks, "Chorus B", the selected one outlined.
+    QFont font = t_painter.font();
+    font.setPixelSize(11);
+    t_painter.setFont(font);
+    const QVector<SongSection> &sections = data->sections();
+    for(int i = 0; i < sections.size(); ++i)
+    {
+        const SongSection &section = sections[i];
+        if(section.end < visible.start || section.start > visible.end)
+            continue;
+        const int x1 = clampX(timeToX(section.start));
+        const int x2 = clampX(timeToX(section.end));
+        const QRect block(x1, sectionRow.top() + 1, std::max(1, x2 - x1), sectionRow.height() - 2);
+        QColor fill = sectionColor(section.type);
+        fill.setAlpha(i == m_impl->selectedSection ? 235 : 185);
+        t_painter.fillRect(block, fill);
+        t_painter.fillRect(x1, block.top(), 1, block.height(), QColor(0, 0, 0, 160));
+        if(i == m_impl->selectedSection)
+        {
+            t_painter.setPen(QPen(Qt::white, 1));
+            t_painter.drawRect(block.adjusted(0, 0, -1, -1));
+        }
+
+        if(block.width() > 14)
+        {
+            QString text = displayName(section.type);
+            if(!section.label.isEmpty())
+                text += "  " + section.label;
+            if(!section.note.isEmpty())
+                text += "  ✎";   // pencil: has a note
+            const QRect textRect = block.adjusted(4, 0, -3, 0);
+            t_painter.setPen(QColor(255, 255, 255, 230));
+            t_painter.drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft,
+                               t_painter.fontMetrics().elidedText(text, Qt::ElideRight, textRect.width()));
+        }
+    }
+
+    // Moments: spans as bars, points as down-pointing flags. Stem changes are
+    // short ticks along the bottom of the row; low confidence is fainter.
+    const QVector<SongEvent> &events = data->events();
+    t_painter.setRenderHint(QPainter::Antialiasing, true);
+    for(int i = 0; i < events.size(); ++i)
+    {
+        const SongEvent &event = events[i];
+        if(isInstrument(event.type))
+            continue;
+        const bool stem = isStemPresence(event.type);
+        if(stem && !m_impl->showStemChanges)
+            continue;
+        if(event.time + event.duration < visible.start || event.time > visible.end)
+            continue;
+
+        QColor color = momentColor(event.type);
+        color.setAlpha(int(255 * std::clamp(0.35f + 0.65f * event.confidence, 0.35f, 1.0f)));
+        const bool selected = i == m_impl->selectedEvent;
+        const int x = clampX(timeToX(event.time));
+
+        if(stem)
+        {
+            // A thin bar along the bottom of the row for where it plays,
+            // vocals above drums above bass.
+            color.setAlpha(150);
+            const int row = event.type.startsWith("vocal") ? 2 : event.type.startsWith("drum") ? 1 : 0;
+            const int x2 = clampX(timeToX(event.time + event.duration));
+            t_painter.fillRect(x, momentRow.bottom() - 2 - 3 * row, std::max(2, x2 - x), 2, color);
+            continue;
+        }
+
+        if(event.duration > 0.0)
+        {
+            const int x2 = clampX(timeToX(event.time + event.duration));
+            QColor span = color;
+            span.setAlpha(span.alpha() / 2);
+            t_painter.fillRect(QRect(x, momentRow.center().y() - 2, std::max(1, x2 - x), 5), span);
+        }
+
+        const int size = event.type == "drop" ? 6 : 4;
+        const int top = momentRow.top() + 2;
+        const QPolygon flag({QPoint(x - size, top), QPoint(x + size, top), QPoint(x, top + size + 4)});
+        t_painter.setPen(selected ? QPen(Qt::white, 1.5) : QPen(QColor(0, 0, 0, 160), 1));
+        t_painter.setBrush(color);
+        t_painter.drawPolygon(flag);
+    }
+    t_painter.setRenderHint(QPainter::Antialiasing, false);
+    t_painter.setBrush(Qt::NoBrush);
+}
+
+void SequenceWaveformEditor::notationHover(QMouseEvent *t_event)
+{
+    SongData *data = m_impl->sequence->songData();
+    const QPoint pos = t_event->pos();
+
+    if(sectionEdgeAt(pos) >= 0 || momentAt(pos) >= 0)
+        setCursor(Qt::SplitHCursor);
+    else
+        setCursor(Qt::ArrowCursor);
+
+    QString tip;
+    if(const int index = momentAt(pos); index >= 0)
+    {
+        const SongEvent &event = data->events()[index];
+        tip = QString("<b>%1</b> at %2").arg(displayName(event.type), formatTime(event.time));
+        if(event.duration > 0.0)
+            tip += QString(", %1 s").arg(event.duration, 0, 'f', 1);
+        if(!event.source.isEmpty())
+            tip += QString("<br>%1, confidence %2").arg(event.source).arg(event.confidence, 0, 'f', 2);
+        if(!event.note.isEmpty())
+            tip += "<br>" + event.note.toHtmlEscaped();
+    }
+    else if(sectionRowRect().contains(pos))
+    {
+        const int index = data->sectionIndexAt(xToTime(pos.x()));
+        if(index >= 0)
+        {
+            const SongSection &section = data->sections()[index];
+            tip = QString("<b>%1 %2</b>  %3 - %4<br>Energy %5")
+                      .arg(displayName(section.type), section.label, formatTime(section.start), formatTime(section.end))
+                      .arg(section.energy, 0, 'f', 2);
+            if(!section.instruments.isEmpty())
+                tip += "<br>" + section.instruments.join(", ");
+            if(!section.note.isEmpty())
+                tip += "<br>" + section.note.toHtmlEscaped();
+        }
+    }
+
+    if(tip.isEmpty())
+        QToolTip::hideText();
+    else
+        QToolTip::showText(t_event->globalPosition().toPoint(), tip, this);
+}
+
+bool SequenceWaveformEditor::notationPress(QMouseEvent *t_event)
+{
+    SongData *data = m_impl->sequence->songData();
+    const QPoint pos = t_event->pos();
+    if(!data->hasNotation() || !(momentRowRect().contains(pos) || sectionRowRect().contains(pos)))
+        return false;
+    if(t_event->button() != Qt::LeftButton)
+        return true;   // the lane's own; a right click opens its menu
+
+    m_impl->selectedEvent = -1;
+    m_impl->selectedSection = -1;
+    m_impl->notationDrag = Impl::NotationNone;
+
+    if(const int moment = momentAt(pos); moment >= 0)
+    {
+        m_impl->selectedEvent = moment;
+        m_impl->notationDrag = Impl::NotationMoment;
+        m_impl->dragGrabOffset = xToTime(pos.x()) - data->events()[moment].time;
+    }
+    else if(const int edge = sectionEdgeAt(pos); edge >= 0)
+    {
+        m_impl->dragEdge = edge;
+        m_impl->notationDrag = Impl::NotationEdge;
+    }
+    else if(sectionRowRect().contains(pos))
+    {
+        m_impl->selectedSection = data->sectionIndexAt(xToTime(pos.x()));
+        // Clicking a section puts the playhead at its start.
+        if(m_impl->selectedSection >= 0)
+            emit seekRequested(data->sections()[m_impl->selectedSection].start);
+    }
+    update();
+    emit contentChanged();
+    return true;
+}
+
+bool SequenceWaveformEditor::notationMove(QMouseEvent *t_event)
+{
+    if(m_impl->notationDrag == Impl::NotationNone)
+        return false;
+
+    SongData *data = m_impl->sequence->songData();
+    const double time = xToTime(t_event->pos().x());
+
+    if(m_impl->notationDrag == Impl::NotationMoment && m_impl->selectedEvent >= 0 && m_impl->selectedEvent < data->events().size())
+    {
+        SongEvent &event = data->events()[m_impl->selectedEvent];
+        event.time = std::max(0.0, snapped(time - m_impl->dragGrabOffset, false, t_event->modifiers()));
+    }
+    else if(m_impl->notationDrag == Impl::NotationEdge)
+    {
+        // The edge between section edge-1 (its end) and section edge (its
+        // start) moves together when they touch; it can't cross either one.
+        QVector<SongSection> &sections = data->sections();
+        const int edge = m_impl->dragEdge;
+        SongSection *right = edge < sections.size() ? &sections[edge] : nullptr;
+        SongSection *left = edge > 0 ? &sections[edge - 1] : nullptr;
+        if(left && right && std::abs(left->end - right->start) > 0.01)
+            left = nullptr;   // a gap: only this section's own start moves
+
+        double t = snapped(time, true, t_event->modifiers());
+        // With a gap before it, a start stops at the previous section's end.
+        const double minimum = left ? left->start + 0.1 : (edge > 0 ? sections[edge - 1].end : 0.0);
+        const double maximum = right ? right->end - 0.1 : std::max({totalDuration(), data->duration(), time});
+        t = std::clamp(t, minimum, std::max(minimum, maximum));
+        if(right)
+            right->start = t;
+        if(left)
+            left->end = t;   // also the last section's end, when edge is past them all
+    }
+    update();
+    emit contentChanged();
+    return true;
+}
+
+bool SequenceWaveformEditor::notationRelease(QMouseEvent *)
+{
+    if(m_impl->notationDrag == Impl::NotationNone)
+        return false;
+
+    // Keep the dragged moment selected through the re-sort.
+    SongData *data = m_impl->sequence->songData();
+    SongEvent moved;
+    const bool hadMoment = m_impl->notationDrag == Impl::NotationMoment && m_impl->selectedEvent >= 0;
+    if(hadMoment)
+        moved = data->events()[m_impl->selectedEvent];
+    m_impl->notationDrag = Impl::NotationNone;
+    data->sortNotation();
+    if(hadMoment)
+    {
+        const QVector<SongEvent> &events = data->events();
+        for(int i = 0; i < events.size(); ++i)
+            if(events[i].time == moved.time && events[i].type == moved.type)
+                m_impl->selectedEvent = i;
+    }
+    notationEdited();
+    return true;
+}
+
+void SequenceWaveformEditor::notationEdited()
+{
+    m_impl->ignoreSongDataChanged = true;
+    emit m_impl->sequence->songDataChanged();
+    m_impl->ignoreSongDataChanged = false;
+    update();
+    emit contentChanged();
+}
+
+void SequenceWaveformEditor::contextMenuEvent(QContextMenuEvent *t_event)
+{
+    if(!m_impl->sequence || !(momentRowRect().contains(t_event->pos()) || sectionRowRect().contains(t_event->pos())))
+    {
+        WaveformWidget::contextMenuEvent(t_event);
+        return;
+    }
+
+    SongData *data = m_impl->sequence->songData();
+    const double time = xToTime(t_event->pos().x());
+    const int moment = momentAt(t_event->pos());
+    const int section = moment < 0 ? data->sectionIndexAt(time) : -1;
+
+    QMenu menu(this);
+    auto askNote = [this](const QString &t_current, QString *t_out) {
+        bool ok = false;
+        const QString text = QInputDialog::getMultiLineText(this, "Note", "Note for the show designer:", t_current, &ok);
+        if(ok)
+            *t_out = text.trimmed();
+        return ok;
+    };
+
+    if(moment >= 0)
+    {
+        const SongEvent event = data->events()[moment];
+        menu.addSection(QString("%1 at %2").arg(displayName(event.type), formatTime(event.time)));
+        QMenu *typeMenu = menu.addMenu("Type");
+        for(const QByteArray &type : SongEvent::eventTypes())
+        {
+            QAction *action = typeMenu->addAction(displayName(type), this, [this, data, moment, type](){
+                data->events()[moment].type = type;
+                notationEdited();
+            });
+            action->setCheckable(true);
+            action->setChecked(type == event.type);
+        }
+        menu.addAction("Edit Note...", this, [this, data, moment, askNote](){
+            if(askNote(data->events()[moment].note, &data->events()[moment].note))
+                notationEdited();
+        });
+        menu.addAction("Delete Moment", this, [this, data, moment](){
+            data->events().removeAt(moment);
+            m_impl->selectedEvent = -1;
+            notationEdited();
+        });
+        menu.addSeparator();
+    }
+    else if(section >= 0)
+    {
+        const SongSection current = data->sections()[section];
+        menu.addSection(QString("%1 %2").arg(displayName(current.type), current.label));
+        QMenu *typeMenu = menu.addMenu("Type");
+        for(const QByteArray &type : SongSection::sectionTypes())
+        {
+            QAction *action = typeMenu->addAction(displayName(type), this, [this, data, section, type](){
+                data->sections()[section].type = type;
+                notationEdited();
+            });
+            action->setCheckable(true);
+            action->setChecked(type == current.type);
+        }
+        menu.addAction("Set Label...", this, [this, data, section](){
+            bool ok = false;
+            const QString label = QInputDialog::getText(this, "Section Label",
+                "Letter for this part (sections that repeat share one):", QLineEdit::Normal,
+                data->sections()[section].label, &ok);
+            if(ok)
+            {
+                data->sections()[section].label = label.trimmed();
+                notationEdited();
+            }
+        });
+        menu.addAction("Edit Note...", this, [this, data, section, askNote](){
+            if(askNote(data->sections()[section].note, &data->sections()[section].note))
+                notationEdited();
+        });
+        menu.addSeparator();
+        const double splitTime = snapped(time, true, QGuiApplication::queryKeyboardModifiers());
+        QAction *split = menu.addAction("Split Here", this, [this, data, section, splitTime](){
+            SongSection second = data->sections()[section];
+            data->sections()[section].end = splitTime;
+            second.start = splitTime;
+            data->sections().insert(section + 1, second);
+            notationEdited();
+        });
+        split->setEnabled(splitTime > current.start + 0.1 && splitTime < current.end - 0.1);
+        QAction *merge = menu.addAction("Merge with Next", this, [this, data, section](){
+            data->sections()[section].end = data->sections()[section + 1].end;
+            data->sections().removeAt(section + 1);
+            m_impl->selectedSection = -1;
+            notationEdited();
+        });
+        merge->setEnabled(section + 1 < data->sections().size());
+        menu.addAction("Delete Section", this, [this, data, section](){
+            data->sections().removeAt(section);
+            m_impl->selectedSection = -1;
+            notationEdited();
+        });
+        menu.addSeparator();
+    }
+
+    // Adding, at the clicked time.
+    QMenu *addMenu = menu.addMenu("Add Moment Here");
+    const double momentTime = snapped(time, false, QGuiApplication::queryKeyboardModifiers());
+    for(const QByteArray &type : SongEvent::eventTypes())
+    {
+        addMenu->addAction(displayName(type), this, [this, data, momentTime, type](){
+            SongEvent event;
+            event.time = momentTime;
+            event.type = type;
+            // Spans start out a bar long.
+            const BeatGrid &grid = data->beats();
+            if(isSpanType(type))
+            {
+                const int beat = std::max(0, grid.beatIndexBefore(momentTime + 1e-3));
+                const int target = beat + std::max(1, grid.beatsPerBar());
+                event.duration = target < grid.count() ? grid.beats()[target] - momentTime : 2.0;
+            }
+            data->events().append(event);
+            data->sortNotation();
+            m_impl->selectedEvent = -1;
+            notationEdited();
+        });
+    }
+    if(section < 0 && moment < 0)
+    {
+        // Fills the gap it's in: up to the next section, or 8 bars.
+        menu.addAction("Add Section Here", this, [this, data, time](){
+            SongSection added;
+            added.start = snapped(time, true, Qt::NoModifier);
+            added.end = added.start + 8 * std::max(1, data->beats().beatsPerBar()) * 60.0 / std::max(1.0, data->bpm() > 0 ? data->bpm() : 120.0);
+            for(const SongSection &other : data->sections())
+                if(other.start > added.start)
+                {
+                    added.end = std::min(added.end, other.start);
+                    break;
+                }
+            for(const SongSection &other : data->sections())
+                if(other.end > added.start - 0.01 && other.start < added.start)
+                    added.start = other.end;
+            added.type = "verse";
+            if(added.end > added.start + 0.1)
+            {
+                data->sections().append(added);
+                data->sortNotation();
+                notationEdited();
+            }
+        });
+    }
+    menu.addSeparator();
+    QAction *stems = menu.addAction("Show Stems", this, [this](bool t_checked){
+        m_impl->showStemChanges = t_checked;
+        update();
+        emit contentChanged();
+    });
+    stems->setCheckable(true);
+    stems->setChecked(m_impl->showStemChanges);
+
+    menu.exec(t_event->globalPos());
 }
 
 

@@ -1,0 +1,11 @@
+torch
+torchaudio
+numpy
+soundfile
+soxr
+librosa
+demucs==4.1.0
+beat-this==1.1.0
+panns_inference
+torchlibrosa
+einops

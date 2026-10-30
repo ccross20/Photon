@@ -1,0 +1,219 @@
+{
+    "annotated": true,
+    "artist": "Little Richard",
+    "duration": 153.04,
+    "events": [
+        {
+            "confidence": 0.4000000059604645,
+            "duration": 2,
+            "source": "panns:other",
+            "time": 1,
+            "type": "guitar"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 82.42,
+            "source": "rules",
+            "time": 3.54,
+            "type": "vocal-in"
+        },
+        {
+            "confidence": 0.4399999976158142,
+            "duration": 2,
+            "source": "panns:other",
+            "time": 7,
+            "type": "guitar"
+        },
+        {
+            "confidence": 0.4000000059604645,
+            "duration": 2,
+            "source": "panns:other",
+            "time": 20,
+            "type": "guitar"
+        },
+        {
+            "confidence": 0.3199999928474426,
+            "duration": 2,
+            "source": "panns:other",
+            "time": 27,
+            "type": "guitar"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 77.26,
+            "type": "bass-out"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 37.22,
+            "source": "rules",
+            "time": 79.98,
+            "type": "bass-in"
+        },
+        {
+            "confidence": 0.28999999165534973,
+            "duration": 2,
+            "source": "panns:other",
+            "time": 84,
+            "type": "guitar"
+        },
+        {
+            "confidence": 1,
+            "duration": 0,
+            "note": "Scream",
+            "source": "user",
+            "time": 84,
+            "type": "custom"
+        },
+        {
+            "confidence": 0.6299999952316284,
+            "duration": 9,
+            "source": "panns:other+mix",
+            "time": 85.96,
+            "type": "sax"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 85.96,
+            "type": "vocal-out"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 39.18,
+            "source": "rules",
+            "time": 101.28,
+            "type": "vocal-in"
+        },
+        {
+            "confidence": 0.3400000035762787,
+            "duration": 2,
+            "source": "panns:other",
+            "time": 108,
+            "type": "guitar"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 117.2,
+            "type": "bass-out"
+        },
+        {
+            "confidence": 0.4099999964237213,
+            "duration": 2,
+            "source": "panns:other",
+            "time": 118,
+            "type": "guitar"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 22.02,
+            "source": "rules",
+            "time": 124.16,
+            "type": "bass-in"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 140.46,
+            "type": "vocal-out"
+        },
+        {
+            "confidence": 1,
+            "duration": 4.874390998559903,
+            "source": "user",
+            "time": 140.7548958164801,
+            "type": "drum-fill"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 146.18,
+            "type": "drums-out"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 146.18,
+            "type": "bass-out"
+        },
+        {
+            "confidence": 0.27000001072883606,
+            "duration": 2,
+            "source": "panns:mix",
+            "time": 147,
+            "type": "drum-roll"
+        },
+        {
+            "confidence": 1,
+            "duration": 0,
+            "source": "rules",
+            "time": 148.24,
+            "type": "impact"
+        }
+    ],
+    "format": "photon-song-analysis",
+    "sections": [
+        {
+            "end": 8.11752252645431,
+            "energy": 0.2720000147819519,
+            "instruments": [
+                "guitar"
+            ],
+            "label": "A",
+            "start": 0.46,
+            "type": "intro"
+        },
+        {
+            "end": 85.97448836908829,
+            "energy": 0.44699999690055847,
+            "instruments": [
+                "horn"
+            ],
+            "label": "C",
+            "start": 8.11752252645431,
+            "type": "verse"
+        },
+        {
+            "end": 101.96,
+            "energy": 0.7620000243186951,
+            "instruments": [
+                "horn",
+                "sax"
+            ],
+            "label": "N",
+            "start": 85.97448836908829,
+            "type": "solo"
+        },
+        {
+            "end": 140.8,
+            "energy": 0.5070000290870667,
+            "label": "P",
+            "start": 101.96,
+            "type": "verse"
+        },
+        {
+            "end": 148.88964105910975,
+            "energy": 0,
+            "instruments": [
+                "horn"
+            ],
+            "label": "T",
+            "start": 140.8,
+            "type": "outro"
+        }
+    ],
+    "source": "/Users/cartercross/Music/Little Richard/1988 - The Rock ’n’ Roll Era： The ’50s： Keep On Rockin’/07 - The Girl Can’t Help It.flac",
+    "tempo": {
+        "bpm": 174.48
+    },
+    "title": "The Girl Can’t Help It",
+    "version": 1
+}

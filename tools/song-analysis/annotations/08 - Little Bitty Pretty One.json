@@ -1,0 +1,335 @@
+{
+    "annotated": true,
+    "artist": "cartercross",
+    "duration": 144.827,
+    "events": [
+        {
+            "confidence": 0.800000011920929,
+            "duration": 84.74,
+            "source": "rules",
+            "time": 6.36,
+            "type": "vocal-in"
+        },
+        {
+            "confidence": 1,
+            "duration": 0,
+            "source": "user",
+            "time": 12.32,
+            "type": "clap"
+        },
+        {
+            "confidence": 1,
+            "duration": 0,
+            "source": "user",
+            "time": 13,
+            "type": "clap"
+        },
+        {
+            "confidence": 0.30000001192092896,
+            "duration": 2,
+            "source": "panns:mix",
+            "time": 24,
+            "type": "clap"
+        },
+        {
+            "confidence": 0.699999988079071,
+            "duration": 1.38,
+            "source": "rules",
+            "time": 27.3,
+            "type": "dropout"
+        },
+        {
+            "confidence": 0.949999988079071,
+            "duration": 0,
+            "source": "rules",
+            "time": 28.68,
+            "type": "drop"
+        },
+        {
+            "confidence": 0.7799999713897705,
+            "duration": 4,
+            "source": "panns:other",
+            "time": 29,
+            "type": "organ"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 63.06,
+            "source": "rules",
+            "time": 30.04,
+            "type": "bass-in"
+        },
+        {
+            "confidence": 0.75,
+            "duration": 4,
+            "source": "panns:other",
+            "time": 34,
+            "type": "organ"
+        },
+        {
+            "confidence": 0.3400000035762787,
+            "duration": 2,
+            "source": "panns:mix",
+            "time": 40,
+            "type": "guitar"
+        },
+        {
+            "confidence": 0.30000001192092896,
+            "duration": 3,
+            "source": "panns:other",
+            "time": 45,
+            "type": "guitar"
+        },
+        {
+            "confidence": 0.550000011920929,
+            "duration": 6,
+            "source": "panns:other",
+            "time": 48,
+            "type": "organ"
+        },
+        {
+            "confidence": 0.550000011920929,
+            "duration": 6,
+            "source": "panns:other",
+            "time": 54,
+            "type": "guitar"
+        },
+        {
+            "confidence": 0.5299999713897705,
+            "duration": 2,
+            "source": "panns:other",
+            "time": 61,
+            "type": "organ"
+        },
+        {
+            "confidence": 0.6200000047683716,
+            "duration": 4,
+            "source": "panns:other",
+            "time": 73,
+            "type": "organ"
+        },
+        {
+            "confidence": 0.25999999046325684,
+            "duration": 2,
+            "source": "panns:other",
+            "time": 78,
+            "type": "piano"
+        },
+        {
+            "confidence": 0.7599999904632568,
+            "duration": 3,
+            "source": "panns:other",
+            "time": 78,
+            "type": "organ"
+        },
+        {
+            "confidence": 0.3700000047683716,
+            "duration": 2,
+            "source": "panns:other",
+            "time": 81,
+            "type": "guitar"
+        },
+        {
+            "confidence": 0.75,
+            "duration": 3,
+            "source": "panns:other",
+            "time": 91,
+            "type": "guitar"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 93.1,
+            "type": "bass-out"
+        },
+        {
+            "confidence": 0.5299999713897705,
+            "duration": 5,
+            "source": "panns:other",
+            "time": 114,
+            "type": "organ"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 22.16,
+            "source": "rules",
+            "time": 114.92,
+            "type": "vocal-in"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 21.82,
+            "source": "rules",
+            "time": 114.92,
+            "type": "bass-in"
+        },
+        {
+            "confidence": 0.6000000238418579,
+            "duration": 0,
+            "source": "rules",
+            "time": 114.92,
+            "type": "drop"
+        },
+        {
+            "confidence": 0.7599999904632568,
+            "duration": 19,
+            "source": "panns:other",
+            "time": 118,
+            "type": "guitar"
+        },
+        {
+            "confidence": 0.25,
+            "duration": 2,
+            "source": "panns:other",
+            "time": 125,
+            "type": "organ"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 136.74,
+            "type": "drums-out"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 136.74,
+            "type": "bass-out"
+        },
+        {
+            "confidence": 0.2800000011920929,
+            "duration": 2,
+            "source": "panns:other",
+            "time": 137,
+            "type": "organ"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 137.08,
+            "type": "vocal-out"
+        },
+        {
+            "confidence": 0.949999988079071,
+            "duration": 2.76,
+            "source": "rules",
+            "time": 138.1,
+            "type": "dropout"
+        }
+    ],
+    "format": "photon-song-analysis",
+    "sections": [
+        {
+            "end": 6.36,
+            "energy": 0.20399999618530273,
+            "label": "A",
+            "start": 0.66,
+            "type": "intro"
+        },
+        {
+            "end": 28.68,
+            "energy": 0.39800000190734863,
+            "label": "B",
+            "start": 6.36,
+            "type": "pre-chorus"
+        },
+        {
+            "end": 38.72977741724894,
+            "energy": 0.8410000205039978,
+            "instruments": [
+                "organ"
+            ],
+            "label": "D",
+            "start": 28.68,
+            "type": "chorus"
+        },
+        {
+            "end": 50.28,
+            "energy": 0.9359999895095825,
+            "instruments": [
+                "guitar",
+                "organ"
+            ],
+            "label": "D",
+            "start": 38.72977741724894,
+            "type": "verse"
+        },
+        {
+            "end": 59.66,
+            "energy": 0.9359999895095825,
+            "instruments": [
+                "guitar",
+                "organ"
+            ],
+            "label": "D",
+            "start": 50.28,
+            "type": "chorus"
+        },
+        {
+            "end": 71.72,
+            "energy": 0.9359999895095825,
+            "instruments": [
+                "guitar",
+                "organ"
+            ],
+            "label": "D",
+            "start": 59.66,
+            "type": "verse"
+        },
+        {
+            "end": 81.66427091841129,
+            "energy": 1,
+            "instruments": [
+                "organ"
+            ],
+            "label": "D",
+            "start": 71.72,
+            "type": "chorus"
+        },
+        {
+            "end": 93.1,
+            "energy": 1,
+            "instruments": [
+                "organ"
+            ],
+            "label": "D",
+            "start": 81.66427091841129,
+            "type": "verse"
+        },
+        {
+            "end": 114.92,
+            "energy": 0.3580000102519989,
+            "label": "E",
+            "start": 93.1,
+            "type": "breakdown"
+        },
+        {
+            "end": 136.74,
+            "energy": 0.9660000205039978,
+            "instruments": [
+                "guitar",
+                "organ"
+            ],
+            "label": "D",
+            "start": 114.92,
+            "type": "chorus"
+        },
+        {
+            "end": 144.827,
+            "energy": 0,
+            "label": "F",
+            "start": 136.74,
+            "type": "outro"
+        }
+    ],
+    "source": "/Users/cartercross/Music/08 - Little Bitty Pretty One.flac",
+    "tempo": {
+        "bpm": 177.42
+    },
+    "title": "Little Bitty Pretty One",
+    "version": 1
+}

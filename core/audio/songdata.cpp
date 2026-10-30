@@ -1,6 +1,7 @@
 #include <QDataStream>
 #include <QCryptographicHash>
 #include <QFile>
+#include <QHash>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -9,7 +10,7 @@
 namespace {
     // Sidecar file header. 'PSNG' = Photon SoNG analysis.
     constexpr quint32 kMagic = 0x50534E47;
-    constexpr quint32 kVersion = 1;
+    constexpr quint32 kVersion = photon::SongData::kFormatVersion;
     // Pinned so files stay readable across Qt releases.
     constexpr int kStreamVersion = QDataStream::Qt_6_0;
 }
@@ -279,9 +280,122 @@ QByteArray SongData::makeTrackKey(const QString &t_artist, const QString &t_titl
     return QCryptographicHash::hash(basis.toUtf8(), QCryptographicHash::Sha1).toHex();
 }
 
+const QByteArrayList &SongSection::sectionTypes()
+{
+    static const QByteArrayList types = {
+        "intro", "verse", "pre-chorus", "chorus", "post-chorus", "build", "drop",
+        "breakdown", "bridge", "solo", "instrumental", "pause", "outro"
+    };
+    return types;
+}
+
+const QByteArrayList &SongEvent::eventTypes()
+{
+    static const QByteArrayList types = {
+        "drop", "impact", "build", "dropout", "pause", "vocals", "drums", "bass", "drum-fill",
+        "drum-roll", "drum-solo", "riser", "lift", "horn", "sax", "clap", "crowd", "custom"
+    };
+    return types;
+}
+
+void SongData::setSections(const QVector<SongSection> &t_sections)
+{
+    m_sections = t_sections;
+    sortNotation();
+}
+
+void SongData::setEvents(const QVector<SongEvent> &t_events)
+{
+    m_events = t_events;
+    mergeStemChanges();
+    sortNotation();
+}
+
+void SongData::mergeStemChanges()
+{
+    QVector<SongEvent> kept;
+    QHash<QByteArray, QVector<SongEvent>> changes;
+    for(const SongEvent &event : std::as_const(m_events))
+    {
+        if(event.type.endsWith("-in"))
+            changes[event.type.chopped(3)].append(event);
+        else if(event.type.endsWith("-out"))
+            changes[event.type.chopped(4)].append(event);
+        else
+            kept.append(event);
+    }
+    if(changes.isEmpty())
+        return;
+
+    double songEnd = m_duration;
+    if(songEnd <= 0.0 && !m_beats.isEmpty())
+        songEnd = m_beats.beats().last();
+    for(const SongEvent &event : std::as_const(m_events))
+        songEnd = std::max(songEnd, event.time + event.duration);
+
+    for(auto it = changes.begin(); it != changes.end(); ++it)
+    {
+        QVector<SongEvent> &list = it.value();
+        std::stable_sort(list.begin(), list.end(), [](const SongEvent &a, const SongEvent &b){ return a.time < b.time; });
+        const QByteArray type = it.key() == "vocal" ? QByteArray("vocals") : it.key();
+        bool emitted = false;
+        const auto span = [&](const SongEvent &t_from, double t_start, double t_end){
+            SongEvent event = t_from;
+            event.type = type;
+            event.time = t_start;
+            event.duration = std::max(0.0, t_end - t_start);
+            kept.append(event);
+            emitted = true;
+        };
+        // An in opens a span and the next out closes it. An in's own duration
+        // (from the analysis) only stands in for a missing out, since the out
+        // is what a person drags. An out with nothing open before the first
+        // span means it was there from the start.
+        const SongEvent *open = nullptr;
+        for(const SongEvent &change : list)
+        {
+            const bool in = change.type.endsWith("-in");
+            if(in)
+            {
+                if(open)
+                    span(*open, open->time, open->duration > 0.0 ? std::min(open->time + open->duration, change.time) : change.time);
+                open = &change;
+            }
+            else if(open)
+            {
+                span(*open, open->time, change.time);
+                open = nullptr;
+            }
+            else if(!emitted)
+            {
+                span(change, 0.0, change.time);
+            }
+        }
+        if(open)
+            span(*open, open->time, open->duration > 0.0 ? open->time + open->duration : songEnd);
+    }
+    m_events = kept;
+}
+
+void SongData::sortNotation()
+{
+    std::stable_sort(m_sections.begin(), m_sections.end(),
+                     [](const SongSection &a, const SongSection &b){ return a.start < b.start; });
+    std::stable_sort(m_events.begin(), m_events.end(),
+                     [](const SongEvent &a, const SongEvent &b){ return a.time < b.time; });
+}
+
+int SongData::sectionIndexAt(double t_time) const
+{
+    for(int i = 0; i < m_sections.size(); ++i)
+        if(m_sections[i].contains(t_time))
+            return i;
+    return -1;
+}
+
 bool SongData::isEmpty() const
 {
-    return m_beats.isEmpty() && m_features.isEmpty() &&
+    return m_beats.isEmpty() && m_features.isEmpty() && !hasNotation() &&
            m_title.isEmpty() && m_artist.isEmpty() &&
            m_trackKey.isEmpty() && m_duration == 0.0;
 }
@@ -337,9 +451,17 @@ void SongData::write(QDataStream &t_ds) const
     t_ds << quint32(m_features.size());
     for(const FeatureTrack &f : m_features)
         f.write(t_ds);
+
+    // Version 2: notation.
+    t_ds << quint32(m_sections.size());
+    for(const SongSection &s : m_sections)
+        t_ds << s.start << s.end << s.type << s.label << s.energy << s.instruments << s.note;
+    t_ds << quint32(m_events.size());
+    for(const SongEvent &e : m_events)
+        t_ds << e.time << e.duration << e.type << e.confidence << e.source << e.note;
 }
 
-void SongData::read(QDataStream &t_ds)
+void SongData::read(QDataStream &t_ds, quint32 t_version)
 {
     t_ds >> m_title >> m_artist >> m_sourcePath >> m_source >> m_trackKey
          >> m_duration >> m_bpm;
@@ -356,6 +478,30 @@ void SongData::read(QDataStream &t_ds)
         track.read(t_ds);
         m_features.append(track);
     }
+
+    m_sections.clear();
+    m_events.clear();
+    if(t_version < 2)
+        return;
+
+    t_ds >> count;
+    m_sections.reserve(count);
+    for(quint32 i = 0; i < count && t_ds.status() == QDataStream::Ok; ++i)
+    {
+        SongSection s;
+        t_ds >> s.start >> s.end >> s.type >> s.label >> s.energy >> s.instruments >> s.note;
+        m_sections.append(s);
+    }
+    t_ds >> count;
+    m_events.reserve(count);
+    for(quint32 i = 0; i < count && t_ds.status() == QDataStream::Ok; ++i)
+    {
+        SongEvent e;
+        t_ds >> e.time >> e.duration >> e.type >> e.confidence >> e.source >> e.note;
+        m_events.append(e);
+    }
+    mergeStemChanges();
+    sortNotation();
 }
 
 bool SongData::save(const QString &t_path) const
@@ -386,7 +532,7 @@ bool SongData::load(const QString &t_path)
     if(magic != kMagic || version > kVersion)
         return false;   // not ours, or newer than we understand
 
-    read(ds);
+    read(ds, version);
     return ds.status() == QDataStream::Ok;
 }
 

@@ -19,6 +19,7 @@ public:
     QTreeWidget *songTree = nullptr;
 
     QPushButton *importVdjButton = nullptr;
+    QPushButton *addAudioButton = nullptr;
     QPushButton *cancelImportButton = nullptr;
     QProgressBar *importProgress = nullptr;
     QLabel *importRemainingLabel = nullptr;

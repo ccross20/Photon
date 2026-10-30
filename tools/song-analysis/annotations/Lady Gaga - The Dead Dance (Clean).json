@@ -1,0 +1,372 @@
+{
+    "annotated": true,
+    "artist": "Lady Gaga",
+    "duration": 241.972,
+    "events": [
+        {
+            "confidence": 0.5099999904632568,
+            "duration": 2,
+            "source": "panns:other",
+            "time": 14,
+            "type": "organ"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 15.68,
+            "type": "drums-out"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 78.04,
+            "source": "rules",
+            "time": 15.68,
+            "type": "bass-in"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 204.86,
+            "source": "rules",
+            "time": 16.16,
+            "type": "vocal-in"
+        },
+        {
+            "confidence": 0.8100000023841858,
+            "duration": 0,
+            "source": "rules",
+            "time": 58.12,
+            "type": "impact"
+        },
+        {
+            "confidence": 1,
+            "duration": 0,
+            "source": "user",
+            "time": 58.58,
+            "type": "drums-out"
+        },
+        {
+            "confidence": 1,
+            "duration": 0,
+            "source": "user",
+            "time": 61.87622414497235,
+            "type": "drums-in"
+        },
+        {
+            "confidence": 0.7200000286102295,
+            "duration": 0,
+            "source": "rules",
+            "time": 62.5,
+            "type": "drop"
+        },
+        {
+            "confidence": 0.4000000059604645,
+            "duration": 2,
+            "source": "panns:other",
+            "time": 74,
+            "type": "guitar"
+        },
+        {
+            "confidence": 0.27000001072883606,
+            "duration": 2,
+            "source": "panns:other",
+            "time": 85,
+            "type": "guitar"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 93.72,
+            "type": "drums-out"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 93.72,
+            "type": "bass-out"
+        },
+        {
+            "confidence": 1,
+            "duration": 3.9000000000000057,
+            "source": "user",
+            "time": 93.72,
+            "type": "dropout"
+        },
+        {
+            "confidence": 0.33000001311302185,
+            "duration": 2,
+            "source": "panns:other",
+            "time": 95,
+            "type": "organ"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 11.72,
+            "source": "rules",
+            "time": 97.00719281957112,
+            "type": "drums-in"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 3.9,
+            "source": "rules",
+            "time": 97.62,
+            "type": "bass-in"
+        },
+        {
+            "confidence": 0.3400000035762787,
+            "duration": 3,
+            "source": "panns:other",
+            "time": 108,
+            "type": "guitar"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 109.34,
+            "type": "drums-out"
+        },
+        {
+            "confidence": 1,
+            "duration": 8.299999999999997,
+            "source": "user",
+            "time": 116.64,
+            "type": "build"
+        },
+        {
+            "confidence": 0.6200000047683716,
+            "duration": 3,
+            "source": "panns:other",
+            "time": 119,
+            "type": "guitar"
+        },
+        {
+            "confidence": 0.6499999761581421,
+            "duration": 0,
+            "source": "rules",
+            "time": 120.82084372347715,
+            "type": "impact"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 62.46,
+            "source": "rules",
+            "time": 124.29072045123658,
+            "type": "drums-in"
+        },
+        {
+            "confidence": 0.5699999928474426,
+            "duration": 0,
+            "source": "rules",
+            "time": 124.94,
+            "type": "drop"
+        },
+        {
+            "confidence": 0.6499999761581421,
+            "duration": 5,
+            "source": "panns:other",
+            "time": 158,
+            "type": "guitar"
+        },
+        {
+            "confidence": 0.2800000011920929,
+            "duration": 2,
+            "source": "panns:other",
+            "time": 164,
+            "type": "guitar"
+        },
+        {
+            "confidence": 0.5899999737739563,
+            "duration": 4,
+            "source": "panns:other",
+            "time": 167,
+            "type": "guitar"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 187.4,
+            "type": "drums-out"
+        },
+        {
+            "confidence": 0.6100000143051147,
+            "duration": 11.72,
+            "source": "rules",
+            "time": 191.28,
+            "type": "build"
+        },
+        {
+            "confidence": 1,
+            "duration": 0,
+            "source": "user",
+            "time": 198.8763385923758,
+            "type": "impact"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 19.5,
+            "source": "rules",
+            "time": 202.25316750561564,
+            "type": "drums-in"
+        },
+        {
+            "confidence": 0.8700000047683716,
+            "duration": 0,
+            "source": "rules",
+            "time": 203,
+            "type": "drop"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 221.02,
+            "type": "vocal-out"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 222.5,
+            "type": "drums-out"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 15.56,
+            "source": "rules",
+            "time": 226.4,
+            "type": "drums-in"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 226.4,
+            "type": "bass-out"
+        },
+        {
+            "confidence": 0.7099999785423279,
+            "duration": 0,
+            "source": "rules",
+            "time": 228.36,
+            "type": "impact"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 241.96,
+            "type": "drums-out"
+        }
+    ],
+    "format": "photon-song-analysis",
+    "sections": [
+        {
+            "end": 15.68,
+            "energy": 0.05700000002980232,
+            "label": "A",
+            "start": 0.08,
+            "type": "intro"
+        },
+        {
+            "end": 31.3,
+            "energy": 0.3100000023841858,
+            "label": "B",
+            "start": 15.68,
+            "type": "breakdown"
+        },
+        {
+            "end": 46.88,
+            "energy": 0.39500001072883606,
+            "label": "C",
+            "start": 31.3,
+            "type": "breakdown"
+        },
+        {
+            "end": 62.5,
+            "energy": 0.5509999990463257,
+            "label": "D",
+            "start": 46.88,
+            "type": "build"
+        },
+        {
+            "end": 93.72,
+            "energy": 0.7599999904632568,
+            "label": "E",
+            "start": 62.5,
+            "type": "chorus"
+        },
+        {
+            "end": 101.52,
+            "energy": 0.3779999911785126,
+            "instruments": [
+                "organ"
+            ],
+            "label": "F",
+            "start": 93.72,
+            "type": "build"
+        },
+        {
+            "end": 109.34,
+            "energy": 0.6230000257492065,
+            "label": "G",
+            "start": 101.52,
+            "type": "bridge"
+        },
+        {
+            "end": 124.94,
+            "energy": 0.7260000109672546,
+            "instruments": [
+                "guitar"
+            ],
+            "label": "D",
+            "start": 109.34,
+            "type": "verse"
+        },
+        {
+            "end": 187.4,
+            "energy": 0.7689999938011169,
+            "label": "E",
+            "start": 124.94,
+            "type": "chorus"
+        },
+        {
+            "end": 203,
+            "energy": 0.6110000014305115,
+            "label": "D",
+            "start": 187.4,
+            "type": "build"
+        },
+        {
+            "end": 218.62,
+            "energy": 0.9039999842643738,
+            "label": "E",
+            "start": 203,
+            "type": "chorus"
+        },
+        {
+            "end": 226.4,
+            "energy": 1,
+            "label": "H",
+            "start": 218.62,
+            "type": "post-chorus"
+        },
+        {
+            "end": 241.972,
+            "energy": 0,
+            "label": "A",
+            "start": 226.4,
+            "type": "outro"
+        }
+    ],
+    "source": "/Users/cartercross/Music/Lady Gaga - The Dead Dance (Clean).mp3",
+    "tempo": {
+        "bpm": 123.79
+    },
+    "title": "The Dead Dance (Clean)",
+    "version": 1
+}

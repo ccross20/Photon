@@ -9,6 +9,9 @@
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QLabel>
+#include <QFileDialog>
+#include <QDir>
+#include <QFileInfo>
 #include "waveformheader_p.h"
 #include "sequence/sequence.h"
 #include "plugin/pluginfactory.h"
@@ -19,6 +22,11 @@
 #include "sequencewaveformeditor.h"
 #include "audio/songdata.h"
 #include "numberscrubfield.h"
+#include "audio/songanalysis.h"
+#include "gui/dialog/songanalysisdialog.h"
+#include "library/songlibrary.h"
+#include "settings/applicationsettings.h"
+#include "gui/songannotator/songannotatorwindow.h"
 
 namespace photon {
 
@@ -298,6 +306,13 @@ WaveformHeader::WaveformHeader(QWidget *parent)
     layerMenu->addAction("Delete Selected Layer", this, &WaveformHeader::deleteSelectedLayerClicked);
     layerMenu->addAction("Convert Beats to Markers", this, &WaveformHeader::convertBeatsToMarkersClicked);
     layerMenu->addSeparator();
+    // Notation: the sections and moments lane along the bottom of the waveform.
+    layerMenu->addAction("Annotate Song...", this, &WaveformHeader::annotateSongClicked);
+    layerMenu->addAction("Analyze Song Audio...", this, &WaveformHeader::analyzeSongClicked);
+    layerMenu->addAction("Import Song Analysis...", this, &WaveformHeader::importAnalysisClicked);
+    QAction *exportNotationAction = layerMenu->addAction("Export Notation...", this, &WaveformHeader::exportNotationClicked);
+    QAction *clearNotationAction = layerMenu->addAction("Clear Notation", this, &WaveformHeader::clearNotationClicked);
+    layerMenu->addSeparator();
     // Act on the markers selected in the waveform, or the whole editable
     // layer when none are; paste goes into the editable layer.
     QAction *cutAction = layerMenu->addAction("Cut Markers", this, &WaveformHeader::cutMarkersRequested);
@@ -306,7 +321,9 @@ WaveformHeader::WaveformHeader(QWidget *parent)
     copyAction->setShortcut(QKeySequence::Copy);
     QAction *pasteAction = layerMenu->addAction("Paste Markers", this, &WaveformHeader::pasteMarkersRequested);
     pasteAction->setShortcut(QKeySequence::Paste);
-    connect(layerMenu, &QMenu::aboutToShow, this, [this, cutAction, copyAction, pasteAction]() {
+    connect(layerMenu, &QMenu::aboutToShow, this, [this, cutAction, copyAction, pasteAction, clearNotationAction, exportNotationAction]() {
+        clearNotationAction->setEnabled(m_impl->sequence && m_impl->sequence->songData()->hasNotation());
+        exportNotationAction->setEnabled(m_impl->sequence && m_impl->sequence->songData()->hasNotation());
         CueLayer *layer = m_impl->sequence ? m_impl->sequence->editableCueLayer() : nullptr;
         const bool hasMarkers = layer && !layer->markers().isEmpty();
         cutAction->setEnabled(hasMarkers);
@@ -448,6 +465,137 @@ void WaveformHeader::convertBeatsToMarkersClicked()
 
     refreshPreview();
     dialog->show();
+}
+
+namespace {
+
+// The library song a sequence is linked to, or -1.
+qint64 linkedSongId(Sequence *t_sequence)
+{
+    SongLibrary *library = photonApp->songLibrary();
+    if(!library || !library->isOpen() || t_sequence->filePath().isEmpty())
+        return -1;
+    SongLibraryEntry *song = library->findSongBySequencePath(t_sequence->filePath());
+    return song ? song->id : -1;
+}
+
+} // namespace
+
+void WaveformHeader::analyzeSongClicked()
+{
+    if(!m_impl->sequence)
+        return;
+    Sequence *sequence = m_impl->sequence;
+
+    if(sequence->songData()->hasNotation() &&
+       QMessageBox::question(this, "Analyze Song Audio", "Replace this song's existing notation?") != QMessageBox::Yes)
+        return;
+
+    // The catalog's path (VirtualDJ's report) when the song data has none.
+    SongData existing = *sequence->songData();
+    const qint64 songId = linkedSongId(sequence);
+    QByteArray trackKey = existing.trackKey();
+    if(SongLibraryEntry *song = songId >= 0 ? photonApp->songLibrary()->findSongById(songId) : nullptr)
+    {
+        trackKey = song->trackKey;
+        if(existing.sourcePath().isEmpty())
+            existing.setSourcePath(song->sourcePath);
+    }
+
+    const QString audioPath = SongAnalysisDialog::audioFileFor(existing, this);
+    if(audioPath.isEmpty())
+        return;
+
+    SongAnalysisDialog dialog(audioPath, existing, this);
+    if(dialog.exec() != QDialog::Accepted || m_impl->sequence != sequence)
+        return;
+
+    QString error;
+    if(songId >= 0)
+    {
+        // Through the library: its stored copy and every open sequence of
+        // the song (this one included) get it.
+        const QString json = SongAnalysisDialog::keepInLibrary(dialog.jsonPath(), trackKey);
+        if(!SongAnalysisDialog::applyToLibrarySong(songId, json, dialog.options(), &error))
+            QMessageBox::warning(this, "Analyze Song Audio", error);
+        return;
+    }
+
+    if(!SongAnalysisImport::importFile(dialog.jsonPath(), *sequence->songData(), dialog.options(), &error))
+    {
+        QMessageBox::warning(this, "Analyze Song Audio", error);
+        return;
+    }
+    emit sequence->songDataChanged();
+}
+
+void WaveformHeader::importAnalysisClicked()
+{
+    if(!m_impl->sequence)
+        return;
+    Sequence *sequence = m_impl->sequence;
+
+    const QString path = QFileDialog::getOpenFileName(this, "Import Song Analysis", QString(), "Song analysis (*.json)");
+    if(path.isEmpty())
+        return;
+
+    QString error;
+    SongAnalysisImport::Options options;
+    const qint64 songId = linkedSongId(sequence);
+    const bool ok = songId >= 0
+        ? SongAnalysisDialog::applyToLibrarySong(songId, path, options, &error)
+        : SongAnalysisImport::importFile(path, *sequence->songData(), options, &error);
+    if(!ok)
+    {
+        QMessageBox::warning(this, "Import Song Analysis", error);
+        return;
+    }
+    if(songId < 0)
+        emit sequence->songDataChanged();
+}
+
+void WaveformHeader::annotateSongClicked()
+{
+    if(m_impl->sequence)
+        SongAnnotatorWindow::openForSequence(m_impl->sequence, window());
+}
+
+void WaveformHeader::exportNotationClicked()
+{
+    if(!m_impl->sequence)
+        return;
+    const SongData &data = *m_impl->sequence->songData();
+
+    // Hand-annotated songs go next to the analysis tool, which is tuned
+    // against them.
+    QString name = QFileInfo(data.sourcePath()).completeBaseName();
+    if(name.isEmpty())
+        name = data.title().isEmpty() ? m_impl->sequence->name() : data.title();
+    QString dir = ApplicationSettings::songAnalysisToolPath();
+    if(!dir.isEmpty() && QFileInfo(dir).isDir())
+    {
+        QDir(dir).mkpath("annotations");
+        dir = QDir(dir).filePath("annotations");
+    }
+    const QString path = QFileDialog::getSaveFileName(this, "Export Notation", QDir(dir).filePath(name + ".json"),
+                                                      "Song notation (*.json)");
+    if(path.isEmpty())
+        return;
+
+    QString error;
+    if(!SongNotationExport::exportFile(path, data, &error))
+        QMessageBox::warning(this, "Export Notation", error);
+}
+
+void WaveformHeader::clearNotationClicked()
+{
+    if(!m_impl->sequence || !m_impl->sequence->songData()->hasNotation())
+        return;
+    if(QMessageBox::question(this, "Clear Notation", "Remove all sections and moments from this song?") != QMessageBox::Yes)
+        return;
+    m_impl->sequence->songData()->setSections({});
+    m_impl->sequence->songData()->setEvents({});
+    emit m_impl->sequence->songDataChanged();
 }
 
 void WaveformHeader::addAudioProcessor(AudioProcessor *t_processor)

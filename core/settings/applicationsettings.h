@@ -14,6 +14,11 @@ class PHOTONCORE_EXPORT ApplicationSettings
 public:
     static QString songDataLibraryPath();
     static void setSongDataLibraryPath(const QString &);
+
+    // Folder holding the song-analysis tool (analyze.py and its .venv).
+    // Defaults to the copy in the source tree this build came from.
+    static QString songAnalysisToolPath();
+    static void setSongAnalysisToolPath(const QString &);   // empty restores the default
 };
 
 } // namespace photon

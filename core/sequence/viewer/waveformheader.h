@@ -31,6 +31,11 @@ private slots:
     void addClicked();
     void deleteSelectedLayerClicked();
     void convertBeatsToMarkersClicked();
+    void analyzeSongClicked();
+    void importAnalysisClicked();
+    void clearNotationClicked();
+    void exportNotationClicked();
+    void annotateSongClicked();
 
 private:
     class Impl;

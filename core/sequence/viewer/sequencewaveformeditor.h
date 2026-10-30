@@ -32,6 +32,11 @@ public slots:
 public:
     static bool clipboardHasMarkers();
 
+signals:
+    // Asks the host to move the sequence's playhead (and audio) to a time,
+    // e.g. clicking a section in the notation lane.
+    void seekRequested(double time);
+
 private slots:
     void markersUpdated(photon::CueLayer*);
     void layerAdded(photon::CueLayer*);
@@ -47,9 +52,25 @@ protected:
     virtual void mouseReleaseEvent(QMouseEvent *) override;
     virtual void keyPressEvent(QKeyEvent*) override;
     virtual void resizeEvent(QResizeEvent *) override;
+    virtual void contextMenuEvent(QContextMenuEvent *) override;
 
 private:
     void drawFeatureOverlay(QPainter &painter);
+
+    // The notation lane along the bottom: a row of moments (drops, builds,
+    // stops, ...) over a row of sections. Section edges and moments drag
+    // (snapping to bars and beats, Alt for free); right-click edits.
+    void drawNotation(QPainter &painter);
+    QRect momentRowRect() const;
+    QRect sectionRowRect() const;
+    bool notationPress(QMouseEvent *);     // true when the press was the lane's
+    bool notationMove(QMouseEvent *);
+    bool notationRelease(QMouseEvent *);
+    void notationHover(QMouseEvent *);
+    void notationEdited();
+    int momentAt(const QPoint &) const;
+    int sectionEdgeAt(const QPoint &) const;   // index of the section whose start is there (size() = last end)
+    double snapped(double time, bool toBars, Qt::KeyboardModifiers) const;
     void deleteSelectedMarkers();
     void updateMarkerDeleteButton();
     void positionMarkerDeleteButton();

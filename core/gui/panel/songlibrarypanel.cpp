@@ -5,6 +5,8 @@
 #include <QMessageBox>
 #include <QLineEdit>
 #include <QDir>
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QMenu>
 #include <QRegularExpression>
 #include "songlibrarypanel_p.h"
@@ -16,6 +18,8 @@
 #include "gui/dialog/settingsdialog.h"
 #include "audio/virtualdjcaptureprocess.h"
 #include "audio/songdata.h"
+#include "gui/songannotator/songannotatorwindow.h"
+#include "gui/dialog/songanalysisdialog.h"
 #include "timekeeper.h"
 
 namespace photon {
@@ -50,6 +54,34 @@ QString sanitizedFileStem(const QString &t_name)
     return result.isEmpty() ? "Untitled" : result;
 }
 
+// Title and artist from an audio file's name: "Artist - Title.mp3", or for a
+// "Artist/Album/12 - Title.flac" library layout, the title after the track
+// number and the artist from the folder two up.
+void titleAndArtistFromFile(const QString &t_path, QString *t_title, QString *t_artist)
+{
+    const QFileInfo info(t_path);
+    QString name = info.completeBaseName().trimmed();
+    QString artist;
+    const int dash = name.indexOf(" - ");
+    if(dash > 0)
+    {
+        const QString left = name.left(dash).trimmed();
+        const QString right = name.mid(dash + 3).trimmed();
+        if(QRegularExpression("^\\d+$").match(left).hasMatch())
+        {
+            name = right;
+            artist = info.dir().absolutePath().section('/', -2, -2);
+        }
+        else
+        {
+            artist = left;
+            name = right;
+        }
+    }
+    *t_title = name;
+    *t_artist = artist;
+}
+
 QString formatRemaining(double t_seconds)
 {
     const int total = qMax(0, int(t_seconds));
@@ -73,11 +105,14 @@ SongLibraryPanel::SongLibraryPanel() : Panel("photon.song-library"), m_impl(new 
     mainLayout->addWidget(m_impl->songTree);
 
     m_impl->importVdjButton = new QPushButton("Import VDJ Song");
+    m_impl->addAudioButton = new QPushButton("Add Audio File");
+    m_impl->addAudioButton->setToolTip("Add a song from an audio file and analyse it");
     m_impl->cancelImportButton = new QPushButton("Cancel");
     m_impl->cancelImportButton->setVisible(false);
 
     QHBoxLayout *importButtons = new QHBoxLayout;
     importButtons->addWidget(m_impl->importVdjButton);
+    importButtons->addWidget(m_impl->addAudioButton);
     importButtons->addWidget(m_impl->cancelImportButton);
     importButtons->addStretch();
     mainLayout->addLayout(importButtons);
@@ -94,6 +129,7 @@ SongLibraryPanel::SongLibraryPanel() : Panel("photon.song-library"), m_impl(new 
     setPanelLayout(mainLayout);
 
     connect(m_impl->importVdjButton, &QPushButton::clicked, this, &SongLibraryPanel::importVdjClicked);
+    connect(m_impl->addAudioButton, &QPushButton::clicked, this, &SongLibraryPanel::addAudioFileClicked);
     connect(m_impl->cancelImportButton, &QPushButton::clicked, this, &SongLibraryPanel::cancelImportClicked);
     connect(photonApp->timekeeper(), &Timekeeper::tick, this, &SongLibraryPanel::importTick);
     connect(m_impl->songTree, &QTreeWidget::itemDoubleClicked, this, &SongLibraryPanel::itemDoubleClicked);
@@ -376,6 +412,93 @@ void SongLibraryPanel::newSequenceClicked()
     photonApp->sequences()->editSequence(sequence);
 }
 
+void SongLibraryPanel::annotateSongClicked()
+{
+    auto *item = m_impl->songTree->currentItem();
+    if(!item || item->data(0, KindRole).toInt() != SongItem)
+        return;
+    SongAnnotatorWindow::openForSong(item->data(0, IdRole).toLongLong(), window());
+}
+
+void SongLibraryPanel::analyzeSongClicked()
+{
+    auto *item = m_impl->songTree->currentItem();
+    if(!item || item->data(0, KindRole).toInt() != SongItem)
+        return;
+
+    SongLibrary *library = photonApp->songLibrary();
+    const qint64 songId = item->data(0, IdRole).toLongLong();
+    SongLibraryEntry *song = library->findSongById(songId);
+    if(!song)
+        return;
+
+    // A VirtualDJ capture leaves the SongData's own path blank; the catalog
+    // keeps the path VirtualDJ reported, which is usually the local file.
+    SongData existing = library->songDataFor(*song);
+    if(existing.sourcePath().isEmpty())
+        existing.setSourcePath(song->sourcePath);
+    const QByteArray trackKey = song->trackKey;
+
+    if(existing.hasNotation() &&
+       QMessageBox::question(this, "Analyze Audio", "Replace this song's existing notation?") != QMessageBox::Yes)
+        return;
+
+    const QString audioPath = SongAnalysisDialog::audioFileFor(existing, this);
+    if(audioPath.isEmpty())
+        return;
+
+    SongAnalysisDialog dialog(audioPath, existing, this);
+    if(dialog.exec() != QDialog::Accepted)
+        return;
+
+    const QString json = SongAnalysisDialog::keepInLibrary(dialog.jsonPath(), trackKey);
+    QString error;
+    if(!SongAnalysisDialog::applyToLibrarySong(songId, json, dialog.options(), &error))
+        QMessageBox::warning(this, "Analyze Audio", error);
+}
+
+void SongLibraryPanel::addAudioFileClicked()
+{
+    SongLibrary *library = photonApp->songLibrary();
+    if(!library->isOpen())
+    {
+        openLibraryPrompt();
+        return;
+    }
+
+    const QString audioPath = SongAnalysisDialog::audioFileFor(SongData(), this);
+    if(audioPath.isEmpty())
+        return;
+
+    // The analysis comes first: the song's identity includes its duration.
+    SongAnalysisDialog dialog(audioPath, SongData(), this);
+    if(dialog.exec() != QDialog::Accepted)
+        return;
+
+    SongData analysed;
+    QString error;
+    SongAnalysisImport::Options all;
+    all.replaceBeats = all.replaceFeatures = true;
+    if(!SongAnalysisImport::importFile(dialog.jsonPath(), analysed, all, &error))
+    {
+        QMessageBox::warning(this, "Add Audio File", error);
+        return;
+    }
+
+    QString title, artist;
+    titleAndArtistFromFile(audioPath, &title, &artist);
+    SongLibraryEntry *song = library->addLocalSong(audioPath, title, artist, analysed.duration());
+    if(!song)
+    {
+        QMessageBox::warning(this, "Add Audio File", "The song couldn't be added to the library.");
+        return;
+    }
+    const qint64 songId = song->id;
+    const QString json = SongAnalysisDialog::keepInLibrary(dialog.jsonPath(), song->trackKey);
+    if(!SongAnalysisDialog::applyToLibrarySong(songId, json, all, &error))
+        QMessageBox::warning(this, "Add Audio File", error);
+}
+
 void SongLibraryPanel::removeClicked()
 {
     auto *item = m_impl->songTree->currentItem();
@@ -455,6 +578,8 @@ void SongLibraryPanel::showContextMenu(const QPoint &t_pos)
     else
     {
         menu.addAction("New Sequence...", this, &SongLibraryPanel::newSequenceClicked);
+        menu.addAction("Annotate...", this, &SongLibraryPanel::annotateSongClicked);
+        menu.addAction("Analyze Audio...", this, &SongLibraryPanel::analyzeSongClicked);
         menu.addAction("Remove", this, &SongLibraryPanel::removeClicked);
     }
 

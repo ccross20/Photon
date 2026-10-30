@@ -1,0 +1,291 @@
+{
+    "annotated": true,
+    "artist": "The Weeknd",
+    "duration": 182.465,
+    "events": [
+        {
+            "confidence": 0.800000011920929,
+            "duration": 56.84,
+            "source": "rules",
+            "time": 21.82,
+            "type": "vocal-in"
+        },
+        {
+            "confidence": 0.3499999940395355,
+            "duration": 2,
+            "source": "panns:other",
+            "time": 53,
+            "type": "guitar"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 53.4,
+            "type": "bass-out"
+        },
+        {
+            "confidence": 0.7599999904632568,
+            "duration": 2.8200000000000003,
+            "source": "rules",
+            "time": 53.4,
+            "type": "dropout"
+        },
+        {
+            "confidence": 0.41999998688697815,
+            "duration": 2,
+            "source": "panns:other",
+            "time": 56,
+            "type": "guitar"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 53.32,
+            "source": "rules",
+            "time": 56.22,
+            "type": "bass-in"
+        },
+        {
+            "confidence": 1,
+            "duration": 0,
+            "source": "rules",
+            "time": 56.22,
+            "type": "drop"
+        },
+        {
+            "confidence": 0.4300000071525574,
+            "duration": 1.4199999999999875,
+            "source": "rules",
+            "time": 77.26,
+            "type": "build"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 78.66,
+            "type": "vocal-out"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 68.42,
+            "source": "rules",
+            "time": 88.84,
+            "type": "vocal-in"
+        },
+        {
+            "confidence": 0.3199999928474426,
+            "duration": 2,
+            "source": "panns:other",
+            "time": 105,
+            "type": "organ"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 109.54,
+            "type": "bass-out"
+        },
+        {
+            "confidence": 0.7599999904632568,
+            "duration": 2.819999999999993,
+            "source": "rules",
+            "time": 109.54,
+            "type": "dropout"
+        },
+        {
+            "confidence": 1,
+            "duration": 1.4200000000000017,
+            "source": "user",
+            "time": 110.94,
+            "type": "build"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 42.1,
+            "source": "rules",
+            "time": 112.36,
+            "type": "bass-in"
+        },
+        {
+            "confidence": 1,
+            "duration": 0,
+            "source": "rules",
+            "time": 112.36,
+            "type": "drop"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 154.46,
+            "type": "bass-out"
+        },
+        {
+            "confidence": 1,
+            "duration": 2.799999999999983,
+            "source": "user",
+            "time": 154.46,
+            "type": "build"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 157.26,
+            "type": "vocal-out"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 22.44,
+            "source": "rules",
+            "time": 157.26,
+            "type": "bass-in"
+        },
+        {
+            "confidence": 1,
+            "duration": 0,
+            "source": "user",
+            "time": 157.26,
+            "type": "drop"
+        },
+        {
+            "confidence": 0.46000000834465027,
+            "duration": 3,
+            "source": "panns:other",
+            "time": 165,
+            "type": "organ"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 1.74,
+            "source": "rules",
+            "time": 166.74,
+            "type": "vocal-in"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 168.48,
+            "type": "vocal-out"
+        },
+        {
+            "confidence": 0.25999999046325684,
+            "duration": 2,
+            "source": "panns:other",
+            "time": 176,
+            "type": "organ"
+        },
+        {
+            "confidence": 0.44999998807907104,
+            "duration": 2,
+            "source": "panns:other",
+            "time": 179,
+            "type": "organ"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 179.7,
+            "type": "drums-out"
+        },
+        {
+            "confidence": 0.800000011920929,
+            "duration": 0,
+            "source": "rules",
+            "time": 179.7,
+            "type": "bass-out"
+        }
+    ],
+    "format": "photon-song-analysis",
+    "sections": [
+        {
+            "end": 22.52,
+            "energy": 0.4959999918937683,
+            "label": "A",
+            "start": 0.06,
+            "type": "intro"
+        },
+        {
+            "end": 44.98,
+            "energy": 0.5379999876022339,
+            "label": "B",
+            "start": 22.52,
+            "type": "verse"
+        },
+        {
+            "end": 78.66,
+            "energy": 0.2329999953508377,
+            "label": "C",
+            "start": 44.98,
+            "type": "chorus"
+        },
+        {
+            "end": 89.9,
+            "energy": 0.515999972820282,
+            "label": "A",
+            "start": 78.66,
+            "type": "instrumental"
+        },
+        {
+            "end": 112.36,
+            "energy": 0.367000013589859,
+            "instruments": [
+                "horn"
+            ],
+            "label": "G",
+            "start": 89.9,
+            "type": "verse"
+        },
+        {
+            "end": 133.4,
+            "energy": 0.8999999761581421,
+            "label": "F",
+            "start": 112.36,
+            "type": "chorus"
+        },
+        {
+            "end": 146.04,
+            "energy": 0.453000009059906,
+            "label": "I",
+            "start": 133.4,
+            "type": "bridge"
+        },
+        {
+            "end": 157.26,
+            "energy": 0.453000009059906,
+            "label": "I",
+            "start": 146.04,
+            "type": "chorus"
+        },
+        {
+            "end": 178.32,
+            "energy": 0.5040000081062317,
+            "instruments": [
+                "organ"
+            ],
+            "label": "A",
+            "start": 157.26,
+            "type": "instrumental"
+        },
+        {
+            "end": 182.465,
+            "energy": 0,
+            "instruments": [
+                "organ"
+            ],
+            "label": "J",
+            "start": 178.32,
+            "type": "outro"
+        }
+    ],
+    "source": "/Users/cartercross/Music/The Weeknd - Blinding Lights (Clean).mp3",
+    "tempo": {
+        "bpm": 171
+    },
+    "title": "Blinding Lights (Clean)",
+    "version": 1
+}

@@ -46,6 +46,10 @@ set(PROJECT_SOURCES
         audio/audioprocessor.cpp
         audio/songdata.h
         audio/songdata.cpp
+        audio/songanalysis.h
+        audio/songanalysis.cpp
+        audio/stemplayer.h
+        audio/stemplayer.cpp
         audio/levelanalysisprocess.h
         audio/levelanalysisprocess.cpp
         audio/virtualdjcaptureprocess.h
@@ -218,6 +222,13 @@ set(PROJECT_SOURCES
         gui/guimanager.cpp
         gui/waveformwidget.h
         gui/waveformwidget.cpp
+        gui/dialog/songanalysisdialog.h
+        gui/dialog/songanalysisdialog.cpp
+        gui/songannotator/notationstyle.h
+        gui/songannotator/songannotationview.h
+        gui/songannotator/songannotationview.cpp
+        gui/songannotator/songannotatorwindow.h
+        gui/songannotator/songannotatorwindow.cpp
         gui/color/colorpalettewidget.h
         gui/color/colorpalettewidget.cpp
         gui/menufactory.h
@@ -679,6 +690,9 @@ target_link_libraries(photon-core PRIVATE Qt6::Widgets)
 target_link_libraries(photon-core PRIVATE Qt6::Core)
 
 target_compile_definitions(photon-core PRIVATE PHOTONCORE_LIBRARY)
+# Default location of the Python song-analysis tool (tools/song-analysis), used
+# until one is set in Settings > General.
+target_compile_definitions(photon-core PRIVATE PHOTON_SONG_ANALYSIS_DIR="${PROJECT_SOURCE_DIR}/../tools/song-analysis")
 
 add_custom_command(TARGET photon-core POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${PROJECT_SOURCE_DIR}/resources/fixtures" "${PROJECT_BINARY_DIR}/../photon-desktop/fixtures/"

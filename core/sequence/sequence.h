@@ -81,6 +81,9 @@ signals:
     void cueLayerAdded(photon::CueLayer *);
     void cueLayerRemoved(photon::CueLayer *);
     void editableCueLayerChanged(photon::CueLayer *);
+    // The song data (beats, features, notation) was replaced or edited. Emitted
+    // by whoever changed it - songData() hands out a mutable pointer.
+    void songDataChanged();
 
 private slots:
 

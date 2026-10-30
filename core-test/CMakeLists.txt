@@ -45,6 +45,8 @@ set(PROJECT_SOURCES
     gui/propertyaddresstest.h
     gui/propertyaddresstest.cpp
     library/songlibrarytest.h
+    audio/songanalysistest.h
+    audio/songanalysistest.cpp
     library/songlibrarytest.cpp
 )
 
@@ -64,5 +66,7 @@ target_compile_definitions(photon-core-test PRIVATE PHOTON_SOURCE_DIR="${CMAKE_S
 target_link_libraries(photon-core-test PRIVATE Qt${QT_VERSION_MAJOR}::Core)
 target_link_libraries(photon-core-test PRIVATE Qt${QT_VERSION_MAJOR}::Widgets)
 target_link_libraries(photon-core-test PRIVATE Qt${QT_VERSION_MAJOR}::Gui)
+find_package(Qt6 REQUIRED COMPONENTS Multimedia)
+target_link_libraries(photon-core-test PRIVATE Qt6::Multimedia)
 
 

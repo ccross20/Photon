@@ -571,7 +571,8 @@ void Project::readFromJson(const QJsonObject &json)
             {
                 const QByteArray blob = QByteArray::fromBase64(seqObj.value("songData").toString().toLatin1());
                 QDataStream stream(blob);
-                sequence->songData()->read(stream);
+                // Projects from before the version was recorded hold version 1.
+                sequence->songData()->read(stream, quint32(seqObj.value("songDataVersion").toInt(1)));
             }
 
             m_impl->sequences.addSequence(sequence);
@@ -677,6 +678,7 @@ void Project::writeToJson(QJsonObject &json) const
             QDataStream stream(&blob, QIODevice::WriteOnly);
             sequence->songData()->write(stream);
             seqObj.insert("songData", QString::fromLatin1(blob.toBase64()));
+            seqObj.insert("songDataVersion", int(SongData::kFormatVersion));
         }
 
         sequenceArray.append(seqObj);

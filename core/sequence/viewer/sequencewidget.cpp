@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 #include <QVBoxLayout>
 #include <QElapsedTimer>
 #include <QSplitter>
@@ -16,6 +17,8 @@
 #include <QMediaMetaData>
 #include <QAudioDevice>
 #include <QAudioOutput>
+#include <QFileInfo>
+#include <QUrl>
 #include "sequencewidget.h"
 #include "gui/properties/propertycontroller.h"
 #include "gui/properties/propertysubject.h"
@@ -38,6 +41,8 @@
 #include "graph/bus/busevaluator.h"
 #include "gui/waveformwidget.h"
 #include "sequencewaveformeditor.h"
+#include "audio/songdata.h"
+#include "library/songlibrary.h"
 #include "plugin/pluginfactory.h"
 #include "routine/routine.h"
 #include "view/graphwidget.h"
@@ -148,6 +153,9 @@ public:
     QHash<QByteArray, GraphView> graphViews;
     SequenceWaveformEditor *waveform = nullptr;
     QMediaPlayer *player = nullptr;
+    // The song's local audio file the player has loaded, empty when there's
+    // none (a VirtualDJ stream): then only the timeline runs.
+    QString audioPath;
     QAudioOutput *audioOutput = nullptr;
     TimelineScene *scene;
     QElapsedTimer timer;
@@ -158,9 +166,62 @@ public:
     double lastPreviewTime = -1;
     double offset = 0;
     double scale = 20.0;
+
+    void updateAudioSource(Sequence *);
+    void updatePlayToolTip();
     bool isPlaying = false;
     bool vdjSyncEnabled = false;
 };
+
+namespace {
+
+// The song's audio, if it's on this computer: the song data's own path, or
+// the one the library catalogued (VirtualDJ reports the file it's playing,
+// which is local unless it's streamed).
+QString localAudioPath(Sequence *t_sequence)
+{
+    if(!t_sequence)
+        return {};
+    if(SongData *data = t_sequence->songData(); data && QFileInfo(data->sourcePath()).isFile())
+        return data->sourcePath();
+
+    SongLibrary *library = photonApp->songLibrary();
+    if(library && library->isOpen() && !t_sequence->filePath().isEmpty())
+    {
+        if(SongLibraryEntry *song = library->findSongBySequencePath(t_sequence->filePath());
+           song && QFileInfo(song->sourcePath).isFile())
+            return song->sourcePath;
+    }
+    return {};
+}
+
+} // namespace
+
+void SequenceWidget::Impl::updateAudioSource(Sequence *t_sequence)
+{
+    const QString path = localAudioPath(t_sequence);
+    if(path == audioPath)
+        return;
+    audioPath = path;
+    player->setSource(path.isEmpty() ? QUrl() : QUrl::fromLocalFile(path));
+    if(!path.isEmpty())
+        player->setPosition(qint64(currentTime * 1000.0));
+    updatePlayToolTip();
+}
+
+void SequenceWidget::Impl::updatePlayToolTip()
+{
+    if(!playAction)
+        return;
+    QString tip = isPlaying ? "Pause" : "Play";
+    if(audioPath.isEmpty())
+        tip += "  (no local audio for this song)";
+    else if(vdjSyncEnabled)
+        tip += "  (audio from VirtualDJ)";
+    else
+        tip += "  (" + QFileInfo(audioPath).fileName() + ")";
+    playAction->setToolTip(tip);
+}
 
 double SequenceWidget::Impl::visibleStartTime() const
 {
@@ -326,6 +387,13 @@ SequenceWidget::SequenceWidget(QWidget *parent)
     connect(m_impl->details, &TimelineHeader::editLayer, this, &SequenceWidget::editLayer);
 
     connect(m_impl->player, &QMediaPlayer::positionChanged, this, &SequenceWidget::positionChanged);
+    // A seek made before the file finished loading is dropped by the player;
+    // re-apply the playhead once it's ready.
+    connect(m_impl->player, &QMediaPlayer::mediaStatusChanged, this, [this](QMediaPlayer::MediaStatus t_status){
+        if(t_status == QMediaPlayer::LoadedMedia)
+            m_impl->player->setPosition(qint64(m_impl->currentTime * 1000.0));
+    });
+    connect(m_impl->waveform, &SequenceWaveformEditor::seekRequested, this, &SequenceWidget::gotoTime);
     connect(m_impl->waveform, &WaveformWidget::visibleRangeChanged, this, &SequenceWidget::waveformRangeChanged);
 
     // Nothing is selected yet - show the waveform itself rather than an
@@ -348,7 +416,13 @@ void SequenceWidget::setSequence(Sequence *t_sequence)
     //m_impl->viewer->centerOn(0,0);
     m_impl->details->setSequence(t_sequence);
     m_impl->details->setActiveLayer(m_impl->scene->activeLayer());
-    m_impl->player->setSource(t_sequence->filePath());
+    m_impl->updateAudioSource(t_sequence);
+    // Analysis can be what supplies the audio path (Analyze Song Audio picks
+    // the file), so look again whenever the song data changes.
+    connect(t_sequence, &Sequence::songDataChanged, this, [this, t_sequence](){
+        if(sequence() == t_sequence)
+            m_impl->updateAudioSource(t_sequence);
+    });
     m_impl->waveform->setSequence(t_sequence);
     m_impl->waveformHeader->setSequence(t_sequence);
 
@@ -662,7 +736,8 @@ void SequenceWidget::gotoTime(double t_time)
     sequence()->setPreviewTime(m_impl->currentTime);
     m_impl->viewer->movePlayheadTo(m_impl->currentTime);
 
-    m_impl->player->setPosition(m_impl->currentTime*1000);
+    if(!m_impl->audioPath.isEmpty())
+        m_impl->player->setPosition(qint64(m_impl->currentTime * 1000.0));
     m_impl->waveform->setPlayhead(m_impl->currentTime);
 
     if(m_impl->vdjSyncEnabled)
@@ -671,7 +746,14 @@ void SequenceWidget::gotoTime(double t_time)
 
 void SequenceWidget::positionChanged(qint64 t_time)
 {
-    if(!m_impl->isPlaying)
+    if(!m_impl->isPlaying || m_impl->audioPath.isEmpty())
+        return;
+
+    // Right after a seek the player can still report where it was; a jump
+    // that far from where the timeline is isn't drift, so leave it be.
+    const double reported = t_time / 1000.0;
+    const double expected = m_impl->lastCurrentTime + (QDateTime::currentMSecsSinceEpoch() - m_impl->startTimeMS) / 1000.0;
+    if(std::abs(reported - expected) > 0.75)
         return;
 
     // tick() interpolates currentTime from wall-clock elapsed time rather than
@@ -778,7 +860,7 @@ void SequenceWidget::togglePlay(bool t_value)
     if(m_impl->playAction)
     {
         m_impl->playAction->setIcon(lightIcon(style(), t_value ? QStyle::SP_MediaPause : QStyle::SP_MediaPlay));
-        m_impl->playAction->setToolTip(t_value ? "Pause" : "Play");
+        m_impl->updatePlayToolTip();
         if(m_impl->playAction->isChecked() != t_value)
         {
             const QSignalBlocker blocker(m_impl->playAction);
@@ -789,10 +871,17 @@ void SequenceWidget::togglePlay(bool t_value)
     m_impl->lastCurrentTime = m_impl->currentTime;
     m_impl->startTimeMS = QDateTime::currentMSecsSinceEpoch();
 
-    if(m_impl->isPlaying)
-        m_impl->player->play();
-    else
-        m_impl->player->pause();
+    if(!m_impl->audioPath.isEmpty())
+    {
+        if(m_impl->isPlaying)
+        {
+            // From exactly where the timeline is, whatever moved it.
+            m_impl->player->setPosition(qint64(m_impl->currentTime * 1000.0));
+            m_impl->player->play();
+        }
+        else
+            m_impl->player->pause();
+    }
 
     if(m_impl->vdjSyncEnabled)
     {
@@ -818,7 +907,9 @@ void SequenceWidget::rewind()
     m_impl->startTimeMS = QDateTime::currentMSecsSinceEpoch();
     sequence()->setPreviewTime(m_impl->currentTime);
     m_impl->viewer->movePlayheadTo(m_impl->currentTime);
-    m_impl->player->setPosition(0);
+    m_impl->waveform->setPlayhead(m_impl->currentTime);
+    if(!m_impl->audioPath.isEmpty())
+        m_impl->player->setPosition(0);
 
     if(m_impl->vdjSyncEnabled)
         photonApp->djConnector()->sendRestart();
@@ -850,6 +941,9 @@ void SequenceWidget::zoomToFitSong()
 void SequenceWidget::toggleVdjSync(bool t_value)
 {
     m_impl->vdjSyncEnabled = t_value;
+    // VirtualDJ is playing the song then; the local copy would double it.
+    m_impl->audioOutput->setMuted(t_value);
+    m_impl->updatePlayToolTip();
 }
 
 void SequenceWidget::showEvent(QShowEvent*t_event)

@@ -16,9 +16,12 @@ public:
 private slots:
     void songDataLibraryPathEdited();
     void browseSongDataLibraryPath();
+    void songAnalysisToolPathEdited();
+    void browseSongAnalysisToolPath();
 
 private:
     QLineEdit *m_songDataLibraryPathEdit = nullptr;
+    QLineEdit *m_songAnalysisToolPathEdit = nullptr;
 };
 
 } // namespace photon

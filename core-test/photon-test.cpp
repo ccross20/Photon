@@ -20,6 +20,7 @@
 #include "project/tagtest.h"
 #include "gui/propertyaddresstest.h"
 #include "library/songlibrarytest.h"
+#include "audio/songanalysistest.h"
 
 
 int main(int argc, char *argv[])
@@ -58,6 +59,7 @@ int main(int argc, char *argv[])
     tests.emplace("project_model_test", std::make_unique<photon::ProjectModelTest>());
     tests.emplace("tag_test", std::make_unique<photon::TagTest>());
     tests.emplace("song_library_test", std::make_unique<photon::SongLibraryTest>());
+    tests.emplace("song_analysis_test", std::make_unique<photon::SongAnalysisTest>());
 
     if (arguments.size() >= 3 && arguments[1] == "-select") {
         QString testName = arguments[2];

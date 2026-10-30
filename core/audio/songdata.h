@@ -3,6 +3,7 @@
 
 #include <QByteArray>
 #include <QString>
+#include <QStringList>
 #include <QVector>
 #include "photon-global.h"
 
@@ -136,6 +137,44 @@ private:
 
 
 /**
+ * One part of a song's structure (the "notation"): intro, verse, chorus... A
+ * song's sections are kept sorted and normally tile it end to end, though gaps
+ * are allowed. `label` is the repetition letter (sections with the same letter
+ * are the same material) and `type` its function; both come from analysis
+ * and are meant to be corrected by hand.
+ */
+struct PHOTONCORE_EXPORT SongSection
+{
+    double start = 0.0;          // song seconds
+    double end = 0.0;
+    QByteArray type;             // "intro", "verse", "chorus", ... (see sectionTypes())
+    QString label;               // repetition letter, "A", "B", ...
+    float energy = 0.0f;         // 0..1, relative to the rest of the song
+    QStringList instruments;     // what's heard in it ("guitar", "organ"), from tagging
+    QString note;                // free text, for the show designer
+
+    bool contains(double t) const { return t >= start && t < end; }
+    static const QByteArrayList &sectionTypes();
+};
+
+/**
+ * A moment in a song worth lighting: a drop, a build, a stop, a drum fill, a
+ * horn blast, a vocal coming in. `duration` is 0 for a point event.
+ */
+struct PHOTONCORE_EXPORT SongEvent
+{
+    double time = 0.0;           // song seconds
+    double duration = 0.0;
+    QByteArray type;             // "drop", "build", "dropout", "horn", ... (see eventTypes())
+    float confidence = 1.0f;     // 0..1; hand-added events are 1
+    QString source;              // what found it ("rules", "panns:mix"); empty when hand-added
+    QString note;
+
+    // Event types a user can add by hand, roughly most to least common.
+    static const QByteArrayList &eventTypes();
+};
+
+/**
  * Source-agnostic analysis of one track - the companion-file contents. Bundles
  * track identity + metadata, a BeatGrid, and any number of FeatureTracks (level,
  * low/mid/high, ...). Produced by an offline analyser (Vamp), a recording of the
@@ -173,6 +212,22 @@ public:
     double bpm() const { return m_bpm; }
     void setBpm(double b) { m_bpm = b; }
 
+    // --- notation (song structure) ---
+    const QVector<SongSection> &sections() const { return m_sections; }
+    QVector<SongSection> &sections() { return m_sections; }
+    void setSections(const QVector<SongSection> &sections);   // stores sorted by start
+    const QVector<SongEvent> &events() const { return m_events; }
+    QVector<SongEvent> &events() { return m_events; }
+    void setEvents(const QVector<SongEvent> &events);         // stores sorted by time
+    void sortNotation();
+    // Older notation marked stems coming and going with "vocal-in" /
+    // "vocal-out" moment pairs; they're spans now ("vocals", from in to out).
+    // Converts any pairs it finds (setEvents and loading do this).
+    void mergeStemChanges();
+    bool hasNotation() const { return !m_sections.isEmpty() || !m_events.isEmpty(); }
+    // Index of the section containing a time, or -1.
+    int sectionIndexAt(double time) const;
+
     // True when there's nothing worth persisting (no beats, features, or metadata).
     bool isEmpty() const;
 
@@ -201,9 +256,14 @@ public:
     // Binary sidecar file (magic + version + QDataStream payload). The bulk is
     // float/double envelope and beat arrays, so a byte format is far more compact
     // than JSON.
+    // read() takes the file format version the stream was written with (see
+    // save()); a version 1 stream has no notation.
     void write(QDataStream &) const;
-    void read(QDataStream &);
+    void read(QDataStream &, quint32 version = kFormatVersion);
     bool save(const QString &path) const;
+
+    // Format written by write()/save(): 2 added sections and events.
+    static constexpr quint32 kFormatVersion = 2;
     bool load(const QString &path);
 
 private:
@@ -216,6 +276,8 @@ private:
     double m_bpm = 0.0;
     BeatGrid m_beats;
     QVector<FeatureTrack> m_features;
+    QVector<SongSection> m_sections;
+    QVector<SongEvent> m_events;
 };
 
 } // namespace photon

@@ -29,6 +29,9 @@ private slots:
 
     void setDefaultClicked();
     void newSequenceClicked();
+    void annotateSongClicked();
+    void analyzeSongClicked();
+    void addAudioFileClicked();
     void removeClicked();
     void itemDoubleClicked(QTreeWidgetItem *);
     void showContextMenu(const QPoint &);
