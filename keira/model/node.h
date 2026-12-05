@@ -72,7 +72,7 @@ public:
     virtual QVector<Node *> nodeHierarchy() const;
 
     virtual void setValue(const QByteArray &t_id, const QVariant &t_value);
-    const QVariant &value(const QByteArray &t_id) const;
+    QVariant value(const QByteArray &t_id) const;
 
     QPointF position() const;
     void setPosition(const QPointF &);

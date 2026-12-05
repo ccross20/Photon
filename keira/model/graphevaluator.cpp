@@ -9,6 +9,7 @@
 namespace keira {
 
 static constexpr qint64 FrameBudgetMs = 1000 / 44; // ~22ms at 44Hz
+static constexpr qint64 StallWarnMs = 100;          // a frame this late is logged
 
 // ─────────────────────────────────────────────────────────────────────────────
 // EvalWorker — lives on the eval thread, owns the clock and runs the graph
@@ -36,6 +37,9 @@ public slots:
         // QTimer member variables created in the constructor live on the main
         // thread and cannot be started from a different thread.
         m_timer = new QTimer(this);
+        // Precise: a coarse timer may run 5% late, and the frames feed sACN,
+        // which sends each one only after its 22ms minimum interval.
+        m_timer->setTimerType(Qt::PreciseTimer);
         connect(m_timer, &QTimer::timeout, this, &EvalWorker::tick);
         m_frameTimer.start();
         m_timer->start(FrameBudgetMs);
@@ -75,8 +79,18 @@ public slots:
 private slots:
     void tick()
     {
-        const double delta = m_frameTimer.elapsed() / 1000.0;
+        const qint64 gapMs = m_frameTimer.elapsed();
+        const double delta = gapMs / 1000.0;
         m_frameTimer.restart();
+
+        // A late frame is a visible stall on the lights. Say whether the
+        // graph itself was slow, so it can be told apart from a stall in what
+        // feeds it (e.g. VirtualDJ telemetry). At most once every 5s.
+        if (gapMs > StallWarnMs && (!m_warnTimer.isValid() || m_warnTimer.elapsed() > 5000)) {
+            m_warnTimer.start();
+            qWarning() << "GraphEvaluator: frame came" << gapMs << "ms after the last (budget"
+                       << FrameBudgetMs << "ms); the previous frame took" << m_lastEvalMs << "ms to evaluate";
+        }
 
         m_clock.tick(delta);
 
@@ -102,8 +116,11 @@ private slots:
 
         ctx->time = frameTime;
 
+        QElapsedTimer evalTimer;
+        evalTimer.start();
         m_graph->evaluate(ctx);
         m_graph->markClean();
+        m_lastEvalMs = evalTimer.elapsed();
 
         delete ctx;
 
@@ -121,6 +138,8 @@ private:
     Graph           *m_graph            = nullptr;
     QTimer          *m_timer            = nullptr;
     QElapsedTimer    m_frameTimer;
+    QElapsedTimer    m_warnTimer;
+    qint64           m_lastEvalMs       = 0;
     bool             m_enabled          = true;
     ContextFactory   m_contextFactory;
     PostEvalCallback m_postEvalCallback;

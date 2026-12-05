@@ -9,6 +9,8 @@
 #include "routine/routineevaluationcontext.h"
 #include "photoncore.h"
 #include <QMutex>
+#include <algorithm>
+#include <atomic>
 #include <QMutexLocker>
 
 namespace photon {
@@ -23,6 +25,7 @@ public:
     mutable QMutex matrixMutex;
     keira::GraphEvaluator *graphEvaluator = nullptr;
     qlonglong frame = 0;
+    std::atomic<int> universeCount{2};
 };
 
 BusEvaluator::BusEvaluator(QObject *parent)
@@ -31,7 +34,7 @@ BusEvaluator::BusEvaluator(QObject *parent)
     // Context factory — called on the eval thread at the start of each frame.
     // Creates a RoutineEvaluationContext referencing the write-side DMX buffer.
     auto factory = [this](const keira::FrameTime &t) -> keira::EvaluationContext* {
-        m_impl->writeMatrix = DMXMatrix{2};
+        m_impl->writeMatrix = DMXMatrix(uint(m_impl->universeCount.load()));
         OutputOverridesNode::writeLaserNeutralValues(m_impl->writeMatrix);
 
         if (m_impl->bus) {
@@ -114,6 +117,17 @@ DMXMatrix BusEvaluator::laserPreviewMatrix() const
 keira::GraphEvaluator *BusEvaluator::graphEvaluator() const
 {
     return m_impl->graphEvaluator;
+}
+
+void BusEvaluator::setUniverseCount(int t_count)
+{
+    // Never fewer than the two universes the bus always had.
+    m_impl->universeCount = std::clamp(t_count, 2, int(DMXMatrix::MaxUniverses));
+}
+
+int BusEvaluator::universeCount() const
+{
+    return m_impl->universeCount.load();
 }
 
 void BusEvaluator::setBpm(double bpm)

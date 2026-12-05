@@ -34,6 +34,10 @@ set(PROJECT_SOURCES
     scene/sceneobjecttest.cpp
     scene/fallofftest.h
     scene/fallofftest.cpp
+    pixel/pixelstriptest.h
+    pixel/pixelstriptest.cpp
+    pixel/pixellayouttest.h
+    pixel/pixellayouttest.cpp
     project/surfaceownershiptest.h
     project/surfaceownershiptest.cpp
     project/projectresourcetest.h

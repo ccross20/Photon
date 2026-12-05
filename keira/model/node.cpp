@@ -171,7 +171,7 @@ void Node::setValue(const QByteArray &t_id, const QVariant &t_value)
         qDebug() << "Could not find parameter:" << t_id;
 }
 
-const QVariant &Node::value(const QByteArray &t_id) const
+QVariant Node::value(const QByteArray &t_id) const
 {
     Parameter *param = findParameter(t_id);
     if(param)

@@ -39,6 +39,11 @@ public:
     // for every tag picker's autocomplete pool.
     QStringList allTags() const;
 
+    // The highest universe anything in the scene writes to (at least 1):
+    // fixtures, and pixel strips as far as they run on. Walks the scene, so
+    // callers should cache it rather than ask every frame.
+    int universeCount() const;
+
     // The project-wide selection, over any kind of resource — scene objects,
     // routines, sequences, surfaces, ... The scene-object accessors below are
     // a filtered view of this, kept for the many consumers that only deal in

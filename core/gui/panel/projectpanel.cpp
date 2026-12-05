@@ -1,3 +1,4 @@
+#include "gui/pixellayout/pixellayoutpanel.h"
 #include <QApplication>
 #include <QDrag>
 #include <QHBoxLayout>
@@ -630,16 +631,17 @@ void ProjectPanel::doubleClicked(const QModelIndex &t_index)
         return;
     }
 
-    // Routines, Sequences and Surfaces are big enough to want their own
-    // dedicated panel; a Fixture Group or Pixel Layout is compact enough to
-    // live entirely inline in the Properties panel, so double-click has
-    // nothing extra to do for those.
+    // Routines, Sequences, Surfaces and Pixel Layouts are big enough to want
+    // their own dedicated panel; a Fixture Group is compact enough to live
+    // entirely inline in the Properties panel.
     if(auto *routine = dynamic_cast<Routine*>(resource))
         photonApp->editRoutine(routine);
     else if(auto *sequence = dynamic_cast<Sequence*>(resource))
         photonApp->sequences()->editSequence(sequence);
     else if(auto *surface = dynamic_cast<Surface*>(resource))
         photonApp->surfaces()->editSurface(surface);
+    else if(auto *layout = dynamic_cast<PixelLayout*>(resource))
+        PixelLayoutPanel::edit(layout);
 }
 
 // ---- Add / Remove / Duplicate ----------------------------------------------

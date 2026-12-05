@@ -16,6 +16,10 @@ public:
     virtual int dmxOffset() const override;
     virtual int dmxSize() const override;
     virtual int universe() const override;
+    int lastUniverse() const override;
+    // Which colour capability slot t_index is (the index Fixture::colorAtIndex
+    // takes), or -1 if that slot isn't a colour.
+    int colorIndexOf(int t_index) const;
 
     int pixelCount() const override;
 

@@ -26,6 +26,7 @@ public:
     QSpinBox *pixelCountSpin;
     QSpinBox *universeSpin;
     QSpinBox *offsetSpin;
+    QLabel *endLabel;
     QDoubleSpinBox *centerSpin;
     QDoubleSpinBox *rotationSpin;
     QDoubleSpinBox *bendSpin;
@@ -51,7 +52,7 @@ PixelStripEditorWidget::Impl::Impl(){
 
     pixelCountSpin = new QSpinBox;
     pixelCountSpin->setMinimum(1);
-    pixelCountSpin->setMaximum(512);
+    pixelCountSpin->setMaximum(10000);
     form->addRow("Pixel Count", pixelCountSpin);
 
     universeSpin = new QSpinBox;
@@ -63,6 +64,11 @@ PixelStripEditorWidget::Impl::Impl(){
     offsetSpin->setMinimum(0);
     offsetSpin->setMaximum(511);
     form->addRow("DMX Offset", offsetSpin);
+
+    // Where the last pixel lands, once the strip has run on through as many
+    // universes as it needs (170 RGB pixels to a universe).
+    endLabel = new QLabel;
+    form->addRow("Ends At", endLabel);
 
     centerSpin = new QDoubleSpinBox;
     centerSpin->setMinimum(0);
@@ -120,6 +126,7 @@ PixelStripEditorWidget::PixelStripEditorWidget(PixelStrip *t_strip, QWidget *par
     // Keeps the tag row live if a tag is added/removed from outside this
     // editor - e.g. dropped onto this object's row in the Project panel.
     connect(t_strip, &SceneObject::metadataChanged, m_impl->tagEditor, &TagEditorWidget::refresh);
+    connect(t_strip, &SceneObject::metadataChanged, this, &PixelStripEditorWidget::refreshEnd);
 
     m_impl->nameEdit->setText(t_strip->name());
     m_impl->tagEditor->refresh();
@@ -135,6 +142,7 @@ PixelStripEditorWidget::PixelStripEditorWidget(PixelStrip *t_strip, QWidget *par
 
     m_impl->positionEdit->setValue(t_strip->position());
     m_impl->rotationEdit->setValue(t_strip->rotation());
+    refreshEnd();
 }
 
 PixelStripEditorWidget::~PixelStripEditorWidget()
@@ -190,6 +198,20 @@ void PixelStripEditorWidget::setPosition(const QVector3D &t_value)
 void PixelStripEditorWidget::setRotation(const QVector3D &t_value)
 {
     m_impl->pixelStrip->setRotation(t_value);
+}
+
+void PixelStripEditorWidget::refreshEnd()
+{
+    const PixelStrip *strip = m_impl->pixelStrip;
+    int universe = strip->universe();
+    int channel = strip->dmxOffset();
+    if(strip->pixelCount() > 0)
+    {
+        strip->pixelAddress(strip->pixelCount() - 1, &universe, &channel);
+        channel += PixelSource::ChannelsPerPixel - 1;
+    }
+    // Channels shown 1-based, as on a controller.
+    m_impl->endLabel->setText(QString("Universe %1, channel %2").arg(universe).arg(channel + 1));
 }
 
 void PixelStripEditorWidget::refreshTransform()
@@ -312,7 +334,7 @@ int PixelStrip::dmxOffset() const
 
 int PixelStrip::dmxSize() const
 {
-    return m_impl->pixelCount * 4;
+    return m_impl->pixelCount * ChannelsPerPixel;
 }
 
 int PixelStrip::universe() const

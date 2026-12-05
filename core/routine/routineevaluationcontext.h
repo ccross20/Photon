@@ -23,6 +23,7 @@ struct RoutineEvaluationContext : keira::EvaluationContext
     {
         project      = o.project;
         fixture      = o.fixture;
+        pixelSource  = o.pixelSource;
         surface      = o.surface;
         canvas       = o.canvas;
         frame        = o.frame;
@@ -42,6 +43,9 @@ struct RoutineEvaluationContext : keira::EvaluationContext
     DMXMatrix &dmxMatrix;
     Project *project = nullptr;
     Fixture *fixture = nullptr;
+    // Set by a Pixel Graph while it evaluates a pixel that belongs to a light
+    // strip rather than a fixture (fixture is then null).
+    const PixelSource *pixelSource = nullptr;
     Surface *surface = nullptr;
     Canvas *canvas = nullptr;
     qlonglong frame = 0;

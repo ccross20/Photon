@@ -30,6 +30,7 @@
 #include "surface/surface.h"
 #include "fixture/fixturegroup.h"
 #include "scene/sceneiterator.h"
+#include "pixel/pixelsource.h"
 #include "color/colorcollection.h"
 #include "color/colorresource.h"
 #include "color/gradientcollection.h"
@@ -305,6 +306,20 @@ SequenceCollection *Project::sequences() const
 FixtureCollection *Project::fixtures() const
 {
     return &m_impl->fixtures;
+}
+
+int Project::universeCount() const
+{
+    int count = 1;
+    for(auto *object : SceneIterator::ToList(sceneRoot()))
+    {
+        // A pixel strip can run on past its own universe; a fixture can't.
+        if(auto *pixels = dynamic_cast<PixelSource *>(object))
+            count = std::max(count, pixels->lastUniverse());
+        else if(auto *receiver = dynamic_cast<DMXReceiver *>(object))
+            count = std::max(count, receiver->universe());
+    }
+    return count;
 }
 
 QStringList Project::allTags() const

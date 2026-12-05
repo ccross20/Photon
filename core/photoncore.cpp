@@ -2,6 +2,7 @@
 #include <QFileDialog>
 #include <QSettings>
 #include <QQuickWindow>
+#include <QTimer>
 #include "photoncore.h"
 #include "gui/guimanager.h"
 #include "plugin/pluginfactory.h"
@@ -24,8 +25,13 @@
 #include "library/songlibrary.h"
 #include "settings/applicationsettings.h"
 #include "fixture/fixturelibrary.h"
+#include "scene/sceneobject.h"
 #include "color/colorcollection.h"
 #include "color/colorresource.h"
+#include "color/gradientcollection.h"
+#include "color/gradientresource.h"
+#include "color/colorpalettecollection.h"
+#include "color/colorpaletteresource.h"
 #include "color/colorselectorwidget.h"
 
 inline void initPluginResource() { Q_INIT_RESOURCE(resources); }
@@ -56,6 +62,9 @@ public:
     SongLibrary *songLibrary = nullptr;
     VirtualDJPlayback *djPlayback = nullptr;
     FixtureLibrary *fixtureLibrary = nullptr;
+    // Recounts the universes the scene uses for the bus's DMX frames, a
+    // moment after it changes - a drag changes it on every mouse move.
+    QTimer universeRecount;
 };
 
 PhotonCore::Impl::Impl(PhotonCore *t_core):
@@ -109,6 +118,12 @@ PhotonCore::Impl::~Impl()
 PhotonCore::PhotonCore(int &argc, char **argv) : QApplication(argc, argv),
     m_impl(new Impl(this))
 {
+    m_impl->universeRecount.setSingleShot(true);
+    m_impl->universeRecount.setInterval(100);
+    connect(&m_impl->universeRecount, &QTimer::timeout, this, [this](){
+        if(m_impl->project)
+            m_impl->busEvaluator->setUniverseCount(m_impl->project->universeCount());
+    });
     // Qt Quick backend for the surface views (the only Quick content in the
     // app). Must run before the first QQuickWindow is created.
     //
@@ -298,9 +313,58 @@ void PhotonCore::reloadLastSession()
     loadProject(lastProject);
 }
 
+namespace {
+
+// Starter gradients and palettes for a new project. Colours are saturated,
+// since RGB fixtures and pixels render pale mixes poorly.
+void addStarterPresets(Project *t_project)
+{
+    const QList<QPair<QString, QVector<GradientStop>>> gradients = {
+        // Round the hue wheel and back to red, so it loops when scrolled.
+        {"Spectrum", {{0.0, QColor(255, 0, 0)}, {1.0 / 6, QColor(255, 255, 0)}, {2.0 / 6, QColor(0, 255, 0)},
+                      {3.0 / 6, QColor(0, 255, 255)}, {4.0 / 6, QColor(0, 0, 255)}, {5.0 / 6, QColor(255, 0, 255)},
+                      {1.0, QColor(255, 0, 0)}}},
+        {"Fire", {{0.0, QColor(0, 0, 0)}, {0.3, QColor(180, 0, 0)}, {0.6, QColor(255, 70, 0)},
+                  {0.85, QColor(255, 160, 0)}, {1.0, QColor(255, 230, 120)}}},
+        {"Ocean", {{0.0, QColor(0, 0, 60)}, {0.35, QColor(0, 30, 255)}, {0.7, QColor(0, 180, 255)},
+                   {1.0, QColor(0, 255, 180)}}},
+        {"Sunset", {{0.0, QColor(60, 0, 160)}, {0.35, QColor(255, 0, 120)}, {0.7, QColor(255, 60, 0)},
+                    {1.0, QColor(255, 170, 0)}}},
+        {"Neon", {{0.0, QColor(0, 255, 255)}, {0.5, QColor(140, 0, 255)}, {1.0, QColor(255, 0, 150)}}},
+        {"Black to White", {{0.0, QColor(0, 0, 0)}, {1.0, QColor(255, 255, 255)}}},
+    };
+    for(const auto &[name, stops] : gradients)
+    {
+        auto *gradient = new GradientResource;
+        gradient->setName(name);
+        gradient->setGradient(Gradient(stops));
+        t_project->gradients()->addGradient(gradient);
+    }
+
+    const QList<QPair<QString, ColorPalette>> palettes = {
+        {"Rainbow", {QColor(255, 0, 0), QColor(255, 100, 0), QColor(255, 220, 0), QColor(0, 255, 0),
+                     QColor(0, 255, 255), QColor(0, 0, 255), QColor(140, 0, 255), QColor(255, 0, 255)}},
+        {"Primaries", {QColor(255, 0, 0), QColor(0, 255, 0), QColor(0, 0, 255)}},
+        {"Warm", {QColor(255, 0, 0), QColor(255, 60, 0), QColor(255, 130, 0), QColor(255, 190, 60)}},
+        {"Cool", {QColor(0, 0, 255), QColor(0, 120, 255), QColor(0, 255, 220), QColor(110, 0, 255)}},
+        {"Neon", {QColor(255, 0, 150), QColor(0, 255, 255), QColor(150, 255, 0), QColor(140, 0, 255)}},
+        {"Red, White & Blue", {QColor(255, 0, 0), QColor(255, 255, 255), QColor(0, 0, 255)}},
+    };
+    for(const auto &[name, colors] : palettes)
+    {
+        auto *palette = new ColorPaletteResource;
+        palette->setName(name);
+        palette->setPalette(colors);
+        t_project->colorPalettes()->addPalette(palette);
+    }
+}
+
+} // namespace
+
 void PhotonCore::newProject()
 {
     Project *project = new Project;
+    addStarterPresets(project);
 
     setProject(project);
 }
@@ -345,6 +409,12 @@ void PhotonCore::setProject(Project *t_project)
     emit projectWillOpen();
     m_impl->project = t_project;
     m_impl->busEvaluator->setBus(m_impl->project->bus());
+    m_impl->busEvaluator->setUniverseCount(m_impl->project->universeCount());
+    SceneObject *root = m_impl->project->sceneRoot();
+    auto recount = [this](SceneObject *){ m_impl->universeRecount.start(); };
+    connect(root, &SceneObject::descendantAdded, &m_impl->universeRecount, recount);
+    connect(root, &SceneObject::descendantRemoved, &m_impl->universeRecount, recount);
+    connect(root, &SceneObject::descendantModified, &m_impl->universeRecount, recount);
     emit projectDidOpen(m_impl->project);
 }
 

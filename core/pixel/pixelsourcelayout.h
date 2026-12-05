@@ -33,6 +33,9 @@ public:
     // Rotate commands), so a pixel can never end up somewhere it can't be
     // dragged back from.
     void setPixelPosition(int index, const QPointF &);
+    // Sets several at once (each clamped), with one pixelPositionsChanged.
+    // Indexes past the end are ignored.
+    void setPixelPositions(const QVector<QPair<int, QPointF>> &);
 
     // The normalized edit-area rect every pixel position is clamped to.
     static QRectF pixelBounds();

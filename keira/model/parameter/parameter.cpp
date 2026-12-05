@@ -182,16 +182,20 @@ Parameter *Parameter::inputParameter() const
 }
 
 
-const QVariant &Parameter::value() const
+QVariant Parameter::value() const
 {
+    QMutexLocker lock(&m_impl->valueMutex);
     return m_impl->value;
 }
 
 void Parameter::setValue(const QVariant &t_value)
 {
-    if(m_impl->testValueForChange && t_value == m_impl->value)
-        return;
-    m_impl->value = t_value;
+    {
+        QMutexLocker lock(&m_impl->valueMutex);
+        if(m_impl->testValueForChange && t_value == m_impl->value)
+            return;
+        m_impl->value = t_value;
+    }
     markDirty();
 
     if(m_impl->node)
@@ -267,7 +271,10 @@ void Parameter::readFromJson(const QJsonObject &t_json)
     m_impl->typeId = t_json.value("typeId").toString().toLatin1();
     m_impl->name = t_json.value("name").toString();
     m_impl->description = t_json.value("description").toString();
-    m_impl->value = t_json.value("value");
+    {
+        QMutexLocker lock(&m_impl->valueMutex);
+        m_impl->value = t_json.value("value");
+    }
     m_impl->testValueForChange = t_json.value("testValueForChange").toBool(true);
     m_impl->defaultValue = t_json.value("defaultValue");
     m_impl->layoutOptions = t_json.value("layoutOptions").toInt();
@@ -280,7 +287,7 @@ void Parameter::writeToJson(QJsonObject &t_json) const
     t_json.insert("typeId", QString(m_impl->typeId));
     t_json.insert("name", m_impl->name);
     t_json.insert("description", m_impl->description);
-    t_json.insert("value", m_impl->value.toJsonValue());
+    t_json.insert("value", value().toJsonValue());
     t_json.insert("defaultValue", m_impl->defaultValue.toJsonValue());
     t_json.insert("layoutOptions", m_impl->layoutOptions);
     t_json.insert("connectionOptions", m_impl->connectionOptions);

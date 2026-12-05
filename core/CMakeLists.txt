@@ -270,11 +270,14 @@ set(PROJECT_SOURCES
         gui/panel/routineeditpanel.cpp
         gui/panel/sequencepanel.h
         gui/panel/sequencepanel.cpp
-        gui/pixellayouteditor.h
-        gui/pixellayouteditor_p.h
-        gui/pixellayouteditor.cpp
-        gui/pixelarrangedialog.h
-        gui/pixelarrangedialog.cpp
+        gui/pixellayout/pixellayoutpanel.h
+        gui/pixellayout/pixellayoutpanel.cpp
+        gui/pixellayout/pixellayouteditorwidget.h
+        gui/pixellayout/pixellayouteditorwidget.cpp
+        gui/pixellayout/pixellayoutcanvas.h
+        gui/pixellayout/pixellayoutcanvas.cpp
+        pixel/pixellayoutedit.h
+        pixel/pixellayoutedit.cpp
         gui/window.h
         gui/window.cpp
         photoncore.h
@@ -582,6 +585,8 @@ add_library(photon-core SHARED ${PROJECT_SOURCES}
     fixture/capability/prismcapability.h fixture/capability/prismcapability.cpp
     graph/parameter/colorpaletteparameter.h graph/parameter/colorpaletteparameter.cpp
     graph/node/pixel/pixelgraph.h graph/node/pixel/pixelgraph.cpp
+    graph/node/pixel/pixelsfromstripsnode.h graph/node/pixel/pixelsfromstripsnode.cpp
+    graph/node/pixel/pixelsfromlayoutgroupnode.h graph/node/pixel/pixelsfromlayoutgroupnode.cpp
     graph/parameter/pixellistparameter.h graph/parameter/pixellistparameter.cpp
     virtualdj/virtualdjconnector.h virtualdj/virtualdjconnector.cpp
     resources/fixtures/elation-dartz-360.json
@@ -602,6 +607,7 @@ add_library(photon-core SHARED ${PROJECT_SOURCES}
     graph/node/canvas/canvascompositenode.h graph/node/canvas/canvascompositenode.cpp
     graph/node/canvas/canvasshapenode.h graph/node/canvas/canvasshapenode.cpp
     graph/node/canvas/canvastilenode.h graph/node/canvas/canvastilenode.cpp
+    graph/node/canvas/canvasoffsetnode.h graph/node/canvas/canvasoffsetnode.cpp
     graph/node/canvas/canvasmasknode.h graph/node/canvas/canvasmasknode.cpp
     graph/node/canvas/canvaswipenode.h graph/node/canvas/canvaswipenode.cpp
     graph/node/canvas/canvasgradientnode.h graph/node/canvas/canvasgradientnode.cpp
@@ -644,6 +650,7 @@ qt6_add_shaders(photon-core "canvas_shaders"
         rhi/shaders/composite.frag
         rhi/shaders/shape.frag
         rhi/shaders/tile.frag
+        rhi/shaders/offset.frag
         rhi/shaders/mask.frag
         rhi/shaders/wipe.frag
         rhi/shaders/gradient.frag

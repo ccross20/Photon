@@ -1,3 +1,7 @@
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QSpinBox>
+#include <QVBoxLayout>
 #include "dmxviewerpanel.h"
 #include "gui/dmxviewer/dmxviewercells.h"
 #include "photoncore.h"
@@ -19,7 +23,24 @@ public:
 DMXViewerPanel::DMXViewerPanel() : Panel("photon.dmx-viewer"),m_impl(new Impl)
 {
     m_impl->cells = new DMXViewerCells;
-    setPanelWidget(m_impl->cells);
+
+    auto *universeSpin = new QSpinBox;
+    universeSpin->setRange(1, int(DMXMatrix::MaxUniverses));
+    connect(universeSpin, &QSpinBox::valueChanged, m_impl->cells, &DMXViewerCells::setUniverse);
+
+    auto *toolbar = new QHBoxLayout;
+    toolbar->setContentsMargins(5, 5, 5, 0);
+    toolbar->addWidget(new QLabel("Universe"));
+    toolbar->addWidget(universeSpin);
+    toolbar->addStretch();
+
+    auto *panelWidget = new QWidget;
+    auto *layout = new QVBoxLayout(panelWidget);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+    layout->addLayout(toolbar);
+    layout->addWidget(m_impl->cells, 1);
+    setPanelWidget(panelWidget);
     setName("DMX Viewer");
 
     connect(photonApp->busEvaluator(), &BusEvaluator::evaluationCompleted, this, &DMXViewerPanel::tick);

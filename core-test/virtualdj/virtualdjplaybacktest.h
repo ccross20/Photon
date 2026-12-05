@@ -31,6 +31,7 @@ private slots:
     void matchesSourcePath();
     void unmatchedTrackPlaysNothing();
     void extrapolatesWhilePlayingAndHoldsWhenPaused();
+    void beatCarriesOnBetweenTelemetryLines();
 
 private:
     void sendTelemetry(const QString &title, const QString &artist, double length,

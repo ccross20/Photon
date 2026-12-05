@@ -49,7 +49,8 @@ public:
     const QVector<Parameter*> &inputParameters() const;
     Parameter *inputParameter() const;
 
-    const QVariant &value() const;
+    // A copy, so it's safe to read while another thread sets it.
+    QVariant value() const;
     virtual void setValue(const QVariant &);
 
     int rowHeight() const;

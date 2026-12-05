@@ -3,6 +3,7 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QTimer>
+#include <algorithm>
 #include <cmath>
 #include "virtualdjconnector.h"
 
@@ -14,9 +15,20 @@ namespace {
     constexpr quint16 kDiscoveryPort = 6790;                     // UDP: discovery beacon
     const QByteArray  kDiscoveryPrefix = "VDJCONNECTOR_DISCOVER:";
     constexpr int     kDiscoveryIntervalMs = 2000;
+
+    // live() carries the beat on from the last line for at most this long -
+    // enough to ride out a late line, not so long it runs on after VirtualDJ
+    // goes away.
+    constexpr qint64  kMaxBeatExtrapolationMs = 1000;
+    // The beat counts as stopped once it hasn't changed for this long.
+    constexpr qint64  kBeatStoppedAfterMs = 150;
+    // A gap this long between lines while playing gets logged - it shows as
+    // the lights stalling.
+    constexpr qint64  kTelemetryGapWarnMs = 250;
 }
 
 VirtualDJConnector::VirtualDJConnector() : QObject() {
+    m_clock.start();
     initServer();
 
     connect(tcpServer, &QTcpServer::newConnection, this, &VirtualDJConnector::newConnection);
@@ -177,6 +189,31 @@ void VirtualDJConnector::processLine(const QByteArray &line)
         beatAmount = std::abs((beatProgress - 0.5) * 2.0);
     }
 
+    {
+        QMutexLocker lock(&m_liveMutex);
+        const qint64 now = m_clock.elapsed();
+        if (m_beatMoving && m_lineMs >= 0 && now - m_lineMs > kTelemetryGapWarnMs
+            && (m_lastGapWarnMs < 0 || now - m_lastGapWarnMs > 5000)) {
+            m_lastGapWarnMs = now;
+            qWarning() << "VirtualDJConnector: no telemetry for" << (now - m_lineMs)
+                       << "ms - the network, VirtualDJ, or Photon's main thread stalled";
+        }
+        m_lineMs = now;
+
+        if (obj.contains("beatPos")) {
+            const double position = obj.value("beatPos").toDouble();
+            if (position != m_live.beatPosition)
+                m_beatMovedMs = now;
+            m_live.beatPosition = position;
+        }
+        m_beatMoving = m_beatMovedMs >= 0 && now - m_beatMovedMs <= kBeatStoppedAfterMs;
+        m_live.bpm = bpm;
+        m_live.beatIntensity = beatIntensity;
+        m_live.path = path;
+        m_live.title = title;
+        m_live.artist = artist;
+    }
+
     if (obj.contains("queue")) {
         queue.clear();
         const QJsonArray arr = obj.value("queue").toArray();
@@ -191,6 +228,25 @@ void VirtualDJConnector::processLine(const QByteArray &line)
     }
 
     emit dataUpdated();
+}
+
+VirtualDJConnector::Live VirtualDJConnector::live() const
+{
+    QMutexLocker lock(&m_liveMutex);
+    Live result = m_live;
+    if (m_beatMoving && m_live.bpm > 0.0 && m_lineMs >= 0) {
+        const qint64 since = std::min(m_clock.elapsed() - m_lineMs, kMaxBeatExtrapolationMs);
+        result.beatPosition += since * m_live.bpm / 60000.0;
+    }
+
+    // Hold rather than step back a little: the estimate can run slightly
+    // ahead of the next line, and stepping back over a beat boundary would
+    // switch a look back and forth. Big jumps (a seek, a new track) go through.
+    const double back = m_lastBeatOut - result.beatPosition;
+    if (back > 0.0 && back < 0.5)
+        result.beatPosition = m_lastBeatOut;
+    m_lastBeatOut = result.beatPosition;
+    return result;
 }
 
 void VirtualDJConnector::sendCommand(const QJsonObject &t_command)

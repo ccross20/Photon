@@ -14,6 +14,8 @@
 #include "sequence/sequencetest.h"
 #include "scene/sceneobjecttest.h"
 #include "scene/fallofftest.h"
+#include "pixel/pixelstriptest.h"
+#include "pixel/pixellayouttest.h"
 #include "project/surfaceownershiptest.h"
 #include "project/projectresourcetest.h"
 #include "project/projectmodeltest.h"
@@ -54,6 +56,8 @@ int main(int argc, char *argv[])
     tests.emplace("sequence_test", std::make_unique<photon::SequenceTest>());
     tests.emplace("scene_object_test", std::make_unique<photon::SceneObjectTest>());
     tests.emplace("falloff_test", std::make_unique<photon::FalloffTest>());
+    tests.emplace("pixel_strip_test", std::make_unique<photon::PixelStripTest>());
+    tests.emplace("pixel_layout_test", std::make_unique<photon::PixelLayoutTest>());
     tests.emplace("surface_ownership_test", std::make_unique<photon::SurfaceOwnershipTest>());
     tests.emplace("project_resource_test", std::make_unique<photon::ProjectResourceTest>());
     tests.emplace("project_model_test", std::make_unique<photon::ProjectModelTest>());

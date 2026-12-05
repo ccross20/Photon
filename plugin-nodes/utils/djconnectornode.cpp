@@ -93,7 +93,13 @@ void DJConnectorNode::createParameters()
 
 void DJConnectorNode::evaluate(keira::EvaluationContext *t_context) const
 {
-    bpmParam->setValue(photonApp->djConnector()->bpm);
+    // One consistent, thread-safe snapshot - this runs on the eval thread
+    // while telemetry lands on the main thread. Its beat position is carried
+    // on between telemetry lines, so beats land on time even when a line is
+    // late.
+    const VirtualDJConnector::Live live = photonApp->djConnector()->live();
+
+    bpmParam->setValue(live.bpm);
 
     // Beat reducer: re-grid the continuous beat position onto a slower or
     // faster pulse before splitting it back into a whole-beat count + 0..1
@@ -106,24 +112,22 @@ void DJConnectorNode::evaluate(keira::EvaluationContext *t_context) const
     const double rate = kRateMultipliers[rateIndex];
     const double offset = beatOffsetParam->value().toDouble();
 
-    const double rawBeatPosition = double(photonApp->djConnector()->beatNumber)
-        + photonApp->djConnector()->beatProgress;
-    const double scaledPosition = (rawBeatPosition - offset) * rate;
+    const double scaledPosition = (live.beatPosition - offset) * rate;
     const double reducedBeat = std::floor(scaledPosition);
 
     beatParam->setValue(int(reducedBeat));
     beatProgressParam->setValue(scaledPosition - reducedBeat);
 
-    beatIntensityParam->setValue(photonApp->djConnector()->beatIntensity);
-    beatAmountParam->setValue(photonApp->djConnector()->beatAmount);
+    beatIntensityParam->setValue(live.beatIntensity);
+    // 1 on the beat, 0 halfway between beats (of the raw DJ beat).
+    const double rawProgress = live.beatPosition - std::floor(live.beatPosition);
+    beatAmountParam->setValue(std::abs((rawProgress - 0.5) * 2.0));
 
     // path is what the connector itself treats as the track-change signal, so
     // it's the identity to key on; title+artist is the fallback for a source
     // that reports metadata but no file (a stream, say). The newline keeps
     // "AB"+"C" from colliding with "A"+"BC".
-    const QString identity = !photonApp->djConnector()->path.isEmpty()
-                                 ? photonApp->djConnector()->path
-                                 : photonApp->djConnector()->title + '\n' + photonApp->djConnector()->artist;
+    const QString identity = !live.path.isEmpty() ? live.path : live.title + '\n' + live.artist;
 
     if(identity != m_lastSongIdentity)
     {

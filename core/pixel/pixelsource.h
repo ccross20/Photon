@@ -35,6 +35,21 @@ public:
     virtual int dmxSize() const override;
     virtual int universe() const override;
 
+    // DMX channels each pixel takes (RGB).
+    static constexpr int ChannelsPerPixel = 3;
+
+    // Where pixel t_index's first channel lands (universe 1-based, channel
+    // 0-based). A source carries on into the next universe when a pixel won't
+    // fit in what's left of the current one - a pixel is never split across
+    // two - which is how pixel controllers expect it: 170 RGB pixels to each
+    // universe after the first.
+    void pixelAddress(int t_index, int *t_universe, int *t_channel) const;
+    // The last universe this source writes to.
+    virtual int lastUniverse() const;
+    // Writes pixel t_index's RGB at its address. Out-of-range indexes are
+    // ignored.
+    void setPixelColor(int t_index, const QColor &t_color, DMXMatrix &t_matrix, double t_blend = 1.0) const;
+
     // t_positions are already in final canvas/UV space - the caller (a
     // PixelSourceLayout) owns placement, there's no further transform to apply.
     virtual void process(ProcessContext &, const QVector<QPointF> &positions, double blend = 1.0) const;

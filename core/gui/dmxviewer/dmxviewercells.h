@@ -17,6 +17,8 @@ signals:
 
 public slots:
     void setData(const photon::DMXMatrix &);
+    // Which universe to show, 1-based.
+    void setUniverse(int universe);
 
 protected:
     void leaveEvent(QEvent *) override;

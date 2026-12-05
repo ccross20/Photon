@@ -150,4 +150,34 @@ void VirtualDJPlaybackTest::extrapolatesWhilePlayingAndHoldsWhenPaused()
     QCOMPARE(time, 20.06);
 }
 
+// The DJ Connector node's beat: carried on between telemetry lines at the
+// current BPM, never stepping back a little, but following a seek.
+void VirtualDJPlaybackTest::beatCarriesOnBetweenTelemetryLines()
+{
+    VirtualDJConnector connector;
+    auto line = [&connector](double beatPos) {
+        connector.processLine(QByteArray("{\"bpm\":120,\"beatPos\":") + QByteArray::number(beatPos) + "}");
+    };
+
+    line(10.0);
+    QThread::msleep(20);
+    line(10.04);                       // moving: 120bpm = 2 beats a second
+    QThread::msleep(100);
+    const double ahead = connector.live().beatPosition;
+    QVERIFY2(ahead >= 10.2 && ahead < 10.5, qPrintable(QString::number(ahead)));
+
+    line(10.1);                        // a late line, behind the estimate
+    QVERIFY(connector.live().beatPosition >= ahead);
+
+    line(2.0);                         // a seek back goes through
+    QVERIFY(connector.live().beatPosition < 3.0);
+
+    // Paused: the position stops changing, and so does the estimate.
+    QThread::msleep(200);
+    line(2.0);
+    const double paused = connector.live().beatPosition;
+    QThread::msleep(100);
+    QCOMPARE(connector.live().beatPosition, paused);
+}
+
 } // namespace photon

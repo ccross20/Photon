@@ -1,6 +1,8 @@
 #ifndef VIRTUALDJCONNECTOR_H
 #define VIRTUALDJCONNECTOR_H
 
+#include <QElapsedTimer>
+#include <QMutex>
 #include <QObject>
 #include <QVector>
 #include <QString>
@@ -30,6 +32,23 @@ public:
     // Whether the plugin is currently connected - outbound commands are silently
     // dropped when false.
     bool isConnected() const { return socket != nullptr; }
+
+    // What graph nodes read on the eval thread. Safe from any thread (the
+    // public fields below are main-thread only).
+    struct Live {
+        double bpm = 0.0;
+        // Continuous beat position (whole beats + fraction), estimated
+        // forward from the last telemetry line at the current BPM so it moves
+        // smoothly between lines (~60ms apart, unevenly) and rides out late
+        // ones. Never steps back by less than half a beat - a late line can't
+        // make a beat flicker back - but a seek or new track moves it freely.
+        double beatPosition = 0.0;
+        double beatIntensity = 0.0;
+        QString path;
+        QString title;
+        QString artist;
+    };
+    Live live() const;
 
 signals:
     // Emitted once per parsed telemetry line, after the public fields below have
@@ -82,6 +101,7 @@ public:
     QVector<QueueEntry> queue;
 
 private:
+    friend class VirtualDJPlaybackTest;
     void initServer();
     void processLine(const QByteArray &line);
     void sendCommand(const QJsonObject &command);
@@ -91,6 +111,17 @@ private:
     QUdpSocket *discoverySocket = nullptr;
     QTimer *discoveryTimer = nullptr;
     QByteArray m_buffer;   // accumulates partial lines between reads
+
+    // live()'s state: written per line on the main thread, read on the eval
+    // thread.
+    mutable QMutex m_liveMutex;
+    QElapsedTimer m_clock;
+    Live m_live;                    // beatPosition = as of the last line
+    qint64 m_lineMs = -1;           // when the last line arrived
+    qint64 m_beatMovedMs = -1;      // when the beat position last changed
+    bool m_beatMoving = false;
+    mutable double m_lastBeatOut = 0.0;
+    qint64 m_lastGapWarnMs = -1;
 };
 
 } // namespace photon

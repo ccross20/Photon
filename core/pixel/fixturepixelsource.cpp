@@ -50,7 +50,28 @@ int FixturePixelSource::dmxSize() const
 
 int FixturePixelSource::universe() const
 {
+    if(m_impl->capabilities.isEmpty())
+        return 1;
     return m_impl->capabilities[0]->fixture()->universe();
+}
+
+int FixturePixelSource::lastUniverse() const
+{
+    // A fixture's channels all sit in its one universe.
+    return universe();
+}
+
+int FixturePixelSource::colorIndexOf(int t_index) const
+{
+    if(t_index < 0 || t_index >= m_impl->capabilities.size())
+        return -1;
+    if(!dynamic_cast<ColorCapability*>(m_impl->capabilities[t_index]))
+        return -1;
+    int colorIndex = 0;
+    for(int i = 0; i < t_index; ++i)
+        if(dynamic_cast<ColorCapability*>(m_impl->capabilities[i]))
+            ++colorIndex;
+    return colorIndex;
 }
 
 int FixturePixelSource::pixelCount() const

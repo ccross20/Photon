@@ -2,6 +2,7 @@
 #include "routine/routineevaluationcontext.h"
 #include "fixture/fixture.h"
 #include "fixture/capability/colorcapability.h"
+#include "pixel/pixelsource.h"
 
 namespace photon {
 
@@ -58,6 +59,12 @@ void SetPixelColor::evaluate(keira::EvaluationContext *t_context) const
         if(colorCap)
             static_cast<ColorCapability*>(colorCap)->setColor(m_colorParam->value().value<QColor>(), context->dmxMatrix, context->strength * m_blendParam->value().toDouble());
 
+    }
+    else if(context->pixelSource)
+    {
+        // A light strip's pixel.
+        context->pixelSource->setPixelColor(m_pixelParam->value().toInt(), m_colorParam->value().value<QColor>(),
+                                            context->dmxMatrix, context->strength * m_blendParam->value().toDouble());
     }
 
 }

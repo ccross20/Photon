@@ -13,6 +13,8 @@ public:
 
     const static QByteArray InputDMX;
     const static QByteArray Network;
+    const static QByteArray Destination;
+    const static QByteArray Universes;
 
     SACNTransmitNode();
     ~SACNTransmitNode();

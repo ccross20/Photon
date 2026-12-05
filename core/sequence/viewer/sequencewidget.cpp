@@ -834,7 +834,7 @@ DMXMatrix SequenceWidget::getDMX()
     m_impl->timer.restart();
     sequence()->setPreviewTime(m_impl->currentTime);
 
-    DMXMatrix matrix;
+    DMXMatrix matrix(uint(photonApp->busEvaluator()->universeCount()));
     ProcessContext context{matrix};
 
     context.project = sequence()->project();

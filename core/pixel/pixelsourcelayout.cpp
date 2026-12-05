@@ -104,6 +104,28 @@ void PixelSourceLayout::setPixelPosition(int t_index, const QPointF &t_value)
     emit pixelPositionsChanged();
 }
 
+void PixelSourceLayout::setPixelPositions(const QVector<QPair<int, QPointF>> &t_values)
+{
+    m_impl->ensurePixelPositions();
+    const QRectF bounds = pixelBounds();
+    bool changed = false;
+    // Written in place - the eval thread may be reading the vector.
+    for(const auto &entry : t_values)
+    {
+        if(entry.first < 0 || entry.first >= m_impl->pixelPositions.size())
+            continue;
+        const QPointF clamped(qBound(bounds.left(), entry.second.x(), bounds.right()),
+                              qBound(bounds.top(), entry.second.y(), bounds.bottom()));
+        if(m_impl->pixelPositions[entry.first] != clamped)
+        {
+            m_impl->pixelPositions[entry.first] = clamped;
+            changed = true;
+        }
+    }
+    if(changed)
+        emit pixelPositionsChanged();
+}
+
 QRectF PixelSourceLayout::pixelBounds()
 {
     return QRectF(0, 0, 1, 1);

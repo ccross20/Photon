@@ -18,6 +18,8 @@
 
 #include <Qt>
 #include <QMutex>
+#include <QWaitCondition>
+#include <QElapsedTimer>
 #include <QHash>
 #include <QString>
 #include <vector>
@@ -61,6 +63,11 @@ public slots:
      * @param data - pointer to a data array
      */
     void setLevel(const quint8 *data, int len, int start=0);
+    /**
+     * @brief resend - sends the universe again at the next opportunity, even
+     * if its levels haven't changed
+     */
+    void resend();
     /**
      * @brief sets a vertical bar on a 16x32 grid for the universe
      */
@@ -367,6 +374,19 @@ private:
 
    // Mutex for write protection of members
    QMutex m_writeMutex;
+   // Wakes TickLoop() when a universe is marked dirty.
+   QWaitCondition m_wake;
+   // Send failures by destination, so a device that's unreachable (unplugged,
+   // wrong IP) logs a line every few seconds rather than one per packet.
+   struct SendFailures {
+       int unreported = 0;
+       QElapsedTimer lastLogged;
+       bool failing = false;
+   };
+   QHash<QString, SendFailures> m_sendFailures;
+   void noteSendResult(const QHostAddress &address, quint16 universe, bool ok);
+   // The longest TickLoop() sleeps with nothing due.
+   static constexpr qint32 IDLE_WAIT_MS = 100;
 };
 
 

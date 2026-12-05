@@ -117,6 +117,9 @@ void sACNSentUniverse::startSending(bool preview)
 
 void sACNSentUniverse::stopSending()
 {
+    // Not sending, m_handle is 0 - which is some other universe's handle.
+    if(!m_isSending)
+        return;
     CStreamServer::getInstance(m_networkInterface)->DestroyUniverse(m_handle);
     m_handle = 0;
     m_isSending = false;
@@ -200,6 +203,12 @@ void sACNSentUniverse::setLevel(const quint8 *data, int len, int start)
         if (changed)
             server->SetUniverseDirty(m_handle);
     }
+}
+
+void sACNSentUniverse::resend()
+{
+    if(isSending())
+        CStreamServer::getInstance(m_networkInterface)->SetUniverseDirty(m_handle);
 }
 
 void sACNSentUniverse::setVerticalBar(quint16 index, quint8 level)
@@ -386,7 +395,11 @@ CStreamServer::~CStreamServer()
         }
     }
 
-    m_thread_stop = true;
+    {
+        QMutexLocker locker(&m_writeMutex);
+        m_thread_stop = true;
+        m_wake.wakeAll();
+    }
     m_thread->quit();
     m_thread->wait();
 }
@@ -437,25 +450,28 @@ void CStreamServer::TickLoop()
 {
     qDebug() << "sACNSender" << QThread::currentThreadId() << ": Starting";
 
+    QMutexLocker locker(&m_writeMutex);
     while (!m_thread_stop) {
-        QThread::yieldCurrentThread();
+        locker.unlock();
         QCoreApplication::processEvents();
-        // 1ms here polled at ~1000Hz for no benefit: the protocol's own timing
-        // floor is E1_11::MAX_REFRESH_RATE_HZ (44Hz, ~22ms), so a tighter poll
-        // just burns idle wake-ups without sending anything sooner.
-        QThread::msleep(10);
-        QMutexLocker locker(&m_writeMutex);
+        locker.relock();
 
-        int valid_count = 0;
+        // Sleeps until the next thing is due rather than polling: new data
+        // (SetUniverseDirty wakes it), a dirty universe's minimum interval
+        // running out, or a keep-alive. Polling every 10ms against the 22ms
+        // minimum interval missed each frame's slot and sent at ~33Hz.
+        qint32 wait_ms = IDLE_WAIT_MS;
+
         for(auto it = m_multiverse.begin(); it != m_multiverse.end(); ++it)
         {
-            if(it->psend)
-                ++valid_count;
-
             //Too soon to send?
             //E1.31:2016 6.6.1
             if (!it->min_interval.Expired())
+            {
+                if(it->psend && it->isdirty)
+                    wait_ms = std::min(wait_ms, it->min_interval.Remaining() + 1);
                 continue;
+            }
 
             //If this has been send 3 times (or more?) with a termination flag
             //then it's time to kill it
@@ -487,10 +503,7 @@ void CStreamServer::TickLoop()
                     (*pseq)++;
 
                     quint64 result = m_sendsock->writeDatagram( (char*)it->psend, it->sendsize, it->sendaddr, STREAM_IP_PORT);
-                    if(result!=it->sendsize)
-                    {
-                        qDebug() << "Error sending datagram : " << m_sendsock->errorString();
-                    }
+                    noteSendResult(it->sendaddr, it->number, result == it->sendsize);
                 }
 
                 if(GetStreamTerminated(it->psend))
@@ -503,12 +516,55 @@ void CStreamServer::TickLoop()
                 it->send_interval.Reset();
                 it->min_interval.Reset();
             }
+
+            if(it->psend)
+                wait_ms = std::min(wait_ms, it->send_interval.Remaining() + 1);
         }
+
+        if(!m_thread_stop)
+            m_wake.wait(&m_writeMutex, QDeadlineTimer(std::max(wait_ms, 1)));
     } // Loop
 
     qDebug() << "sACNSender" << QThread::currentThreadId() << ": Stopping";
 }
 
+
+void CStreamServer::noteSendResult(const QHostAddress &address, quint16 universe, bool ok)
+{
+    constexpr qint64 kLogEveryMs = 5000;
+    const QString key = address.toString();
+    if(ok)
+    {
+        // Only a destination that was failing has anything to report.
+        auto it = m_sendFailures.find(key);
+        if(it != m_sendFailures.end() && it->failing)
+        {
+            qWarning().noquote() << QString("sACN: sending to %1 is working again").arg(key);
+            m_sendFailures.erase(it);
+        }
+        return;
+    }
+
+    SendFailures &failures = m_sendFailures[key];
+    if(!failures.failing)
+    {
+        failures.failing = true;
+        failures.lastLogged.start();
+        qWarning().noquote() << QString("sACN: can't send to %1 (universe %2): %3 - is the device connected "
+                                        "and the IP right? Repeats are summarised every %4s.")
+                                    .arg(key).arg(universe).arg(m_sendsock->errorString()).arg(kLogEveryMs / 1000);
+        return;
+    }
+    ++failures.unreported;
+    if(failures.lastLogged.elapsed() >= kLogEveryMs)
+    {
+        qWarning().noquote() << QString("sACN: %1 more sends to %2 failed in the last %3s: %4")
+                                    .arg(failures.unreported).arg(key).arg(failures.lastLogged.elapsed() / 1000)
+                                    .arg(m_sendsock->errorString());
+        failures.unreported = 0;
+        failures.lastLogged.restart();
+    }
+}
 
 //Use this to create a universe for a source cid, startcode, etc.
 //If it returns true, two parameters are filled in: The data buffer for the values that can
@@ -602,6 +658,7 @@ void CStreamServer::SetUniverseDirty(uint handle)
 {
     QMutexLocker locker(&m_writeMutex);
     m_multiverse[handle].isdirty = true;
+    m_wake.wakeAll();
 }
 
 //In the event that you want to send out a message for a particular

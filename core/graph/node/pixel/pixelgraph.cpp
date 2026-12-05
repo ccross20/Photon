@@ -10,6 +10,9 @@
 #include "fixture/fixture.h"
 #include "plugin/pluginfactory.h"
 #include "routine/routineevaluationcontext.h"
+#include "pixel/pixelsource.h"
+#include "scene/scenemanager.h"
+#include "scene/sceneobject.h"
 
 namespace photon {
 
@@ -147,23 +150,32 @@ void PixelGraph::evaluate(keira::EvaluationContext *t_context) const
     // per-frame/per-pixel context ports (time/fixture/index) itself during eval.
     m_globalsNode->setValue(GraphContextNode::PixelTotalPort, pixels.length());
 
-    Fixture *lastFixture = nullptr;
+    // A pixel's id names its owner: a fixture, or failing that a light strip
+    // (or other pixel source) in the scene. Runs of the same owner reuse the
+    // last lookup.
+    QByteArray lastId;
+    Fixture *fix = nullptr;
+    const PixelSource *source = nullptr;
+    bool haveLast = false;
     int index = 0;
     int fixtureCounter = -1;
-    Fixture *fix = nullptr;
     for(const auto &pixel : pixels)
     {
-        if(lastFixture && lastFixture->uniqueId() == pixel.fixtureId)
-            fix = lastFixture;
-        else
+        if(!haveLast || pixel.fixtureId != lastId)
         {
+            haveLast = true;
+            lastId = pixel.fixtureId;
             fix = photonApp->project()->fixtures()->fixtureWithId(pixel.fixtureId);
-            fixtureCounter++;
+            source = nullptr;
+            if(!fix)
+                source = dynamic_cast<PixelSource*>(photonApp->project()->scene()->findObjectById(pixel.fixtureId));
+            if(fix || source)
+                fixtureCounter++;
         }
-        if(fix)
+        if(fix || source)
         {
-            lastFixture = fix;
             context->fixture = fix;
+            context->pixelSource = source;
             context->fixtureIndex = fixtureCounter;
             // relativeTime is left as the caller set it: the clip's own time
             // inside a clip, the same as globalTime in a bus or surface graph.
@@ -176,11 +188,6 @@ void PixelGraph::evaluate(keira::EvaluationContext *t_context) const
             //qDebug() << "Eval" << pixel.index;
             SubGraphNode::evaluate(context);
             index++;
-            fix = nullptr;
-        }
-        else
-        {
-            qDebug() << "Could not find fixture";
         }
     }
 }

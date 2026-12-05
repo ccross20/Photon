@@ -94,6 +94,7 @@ public:
 	void Reset();	//Resets the timer, using the current timeout interval
 	bool Expired();  //Returns true if the timer has expired.
 					 //Call Reset() to use this timer again for a new interval.
+    qint32 Remaining();  //Milliseconds until it expires (0 once it's due).
 
     friend bool operator==(const ttimer& t1, const ttimer& t2);
     friend bool operator!=(const ttimer& t1, const ttimer& t2);
@@ -114,6 +115,7 @@ inline void ttimer::SetInterval(qint32 ms) {interval = ms; Reset();}
 inline qint32 ttimer::GetInterval() {return interval;}
 inline void ttimer::Reset() {tockout.Setms(Tock_GetTock().Getms() + interval);}
 inline bool ttimer::Expired() {return Tock_GetTock() > tockout;}
+inline qint32 ttimer::Remaining() {qint32 left = qint32(tockout.Getms() - Tock_GetTock().Getms()); return left > 0 ? left : 0;}
 inline bool operator==(const ttimer& t1, const ttimer& t2) { return ((t1.tockout == t2.tockout) && (t1.interval == t2.interval)); }
 inline bool operator!=(const ttimer& t1, const ttimer& t2) { return !(t1 == t2); }
 

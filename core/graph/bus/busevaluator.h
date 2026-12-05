@@ -25,6 +25,12 @@ public:
 
     keira::GraphEvaluator *graphEvaluator() const;
 
+    // How many universes each frame's DMX matrix holds - the project's
+    // highest universe in use (see Project::universeCount()), at least 2 and
+    // at most DMXMatrix::MaxUniverses. Safe to call from any thread.
+    void setUniverseCount(int count);
+    int universeCount() const;
+
 public slots:
     void setBpm(double bpm);
     void tap();

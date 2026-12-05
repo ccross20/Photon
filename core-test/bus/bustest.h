@@ -13,6 +13,8 @@ public:
 
 private slots:
     void readDMX();
+    void parsesUniverseSelections();
+    void rejectsBadUniverseSelections();
 
 };
 

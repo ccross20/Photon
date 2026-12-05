@@ -1,4 +1,5 @@
 #include "pixelsource.h"
+#include <algorithm>
 #include "sequence/sequence.h"
 #include "pixel/canvas.h"
 
@@ -217,6 +218,47 @@ int PixelSource::universe() const
     return 1;
 }
 
+void PixelSource::pixelAddress(int t_index, int *t_universe, int *t_channel) const
+{
+    const int perUniverse = 512 / ChannelsPerPixel;
+    const int offset = std::clamp(dmxOffset(), 0, 511);
+    const int inFirst = (512 - offset) / ChannelsPerPixel;
+    if(t_index < inFirst)
+    {
+        *t_universe = universe();
+        *t_channel = offset + t_index * ChannelsPerPixel;
+        return;
+    }
+    const int rest = t_index - inFirst;
+    *t_universe = universe() + 1 + rest / perUniverse;
+    *t_channel = (rest % perUniverse) * ChannelsPerPixel;
+}
+
+int PixelSource::lastUniverse() const
+{
+    if(pixelCount() <= 0)
+        return universe();
+    int last = 0;
+    int channel = 0;
+    pixelAddress(pixelCount() - 1, &last, &channel);
+    return last;
+}
+
+void PixelSource::setPixelColor(int t_index, const QColor &t_color, DMXMatrix &t_matrix, double t_blend) const
+{
+    if(t_index < 0 || t_index >= pixelCount())
+        return;
+    int u = 0;
+    int channel = 0;
+    pixelAddress(t_index, &u, &channel);
+    if(u < 1)
+        return;
+    --u;   // the matrix counts universes from 0
+    t_matrix.setValue(u, channel++, t_color.red(), t_blend);
+    t_matrix.setValue(u, channel++, t_color.green(), t_blend);
+    t_matrix.setValue(u, channel, t_color.blue(), t_blend);
+}
+
 
 
 
@@ -229,12 +271,10 @@ void PixelSource::collectSampleUVs(QVector<QPointF> &t_out, const QVector<QPoint
 
 void PixelSource::process(ProcessContext &t_context, const QVector<QPointF> &t_positions, double t_blend) const
 {
-    int u = universe()-1;
-    int channel = dmxOffset();
-
     if(!t_context.gatheredColors && !t_context.image)
         return;
 
+    int index = 0;
     for(auto it = t_positions.cbegin(); it != t_positions.cend(); it++)
     {
         QColor qc;
@@ -259,6 +299,10 @@ void PixelSource::process(ProcessContext &t_context, const QVector<QPointF> &t_p
             qc = QColor::fromRgb(color);
         }
 
+        int u = 0;
+        int channel = 0;
+        pixelAddress(index++, &u, &channel);
+        --u;   // the matrix counts universes from 0
         t_context.dmxMatrix.setValue(u, channel++, qc.red(),t_blend);
         t_context.dmxMatrix.setValue(u, channel++, qc.green(),t_blend);
         t_context.dmxMatrix.setValue(u, channel++, qc.blue(),t_blend);

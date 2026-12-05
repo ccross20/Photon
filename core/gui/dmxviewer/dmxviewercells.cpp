@@ -25,6 +25,7 @@ public:
     Impl(DMXViewerCells *t_facade);
     void hoverCell(int t_cell);
     DMXMatrix dmxMatrix;
+    int universe = 0;   // index into dmxMatrix.channels
     QVector<CellData> cells;
     QVector<QPixmap> pixmaps;
     int margin = 5;
@@ -145,9 +146,14 @@ void DMXViewerCells::setData(const photon::DMXMatrix &t_matrix)
 {
     m_impl->dmxMatrix = t_matrix;
 
+    // A universe past the end of the frame isn't in use: shown as zeros.
+    static const std::array<uchar, 512> kEmpty{};
+    const auto &values = m_impl->universe < int(t_matrix.channels.size())
+            ? t_matrix.channels[m_impl->universe] : kEmpty;
+
     auto cellIt = m_impl->cells.begin();
 
-    for(auto it = t_matrix.channels[0].cbegin(); it != t_matrix.channels[0].cend() && cellIt != m_impl->cells.end(); ++it)
+    for(auto it = values.cbegin(); it != values.cend() && cellIt != m_impl->cells.end(); ++it)
     {
         if((*cellIt).value != *it)
             (*cellIt).needsRedraw = true;
@@ -156,6 +162,12 @@ void DMXViewerCells::setData(const photon::DMXMatrix &t_matrix)
     }
 
     update();
+}
+
+void DMXViewerCells::setUniverse(int t_universe)
+{
+    m_impl->universe = std::max(0, t_universe - 1);
+    setData(m_impl->dmxMatrix);
 }
 
 void DMXViewerCells::paintEvent(QPaintEvent *e)

@@ -70,6 +70,9 @@
 #include "graph/node/math/minmaxnode.h"
 #include "graph/node/math/logarithmnode.h"
 #include "graph/node/pixel/pixelgraph.h"
+#include "graph/node/pixel/pixelsfromstripsnode.h"
+#include "graph/node/pixel/pixelsfromlayoutgroupnode.h"
+#include "gui/pixellayout/pixellayoutpanel.h"
 #include "graph/node/canvas/canvassubgraphnode.h"
 #include "graph/node/canvas/canvasoutputnode.h"
 #include "graph/node/canvas/canvasfillnode.h"
@@ -79,6 +82,7 @@
 #include "graph/node/canvas/canvascompositenode.h"
 #include "graph/node/canvas/canvasshapenode.h"
 #include "graph/node/canvas/canvastilenode.h"
+#include "graph/node/canvas/canvasoffsetnode.h"
 #include "graph/node/canvas/canvasmasknode.h"
 #include "graph/node/canvas/canvaswipenode.h"
 #include "graph/node/canvas/canvasgradientnode.h"
@@ -219,6 +223,7 @@ void PluginFactory::init()
     registerPluginPanel("photon.project",[](){return new ProjectPanel;});
     registerPluginPanel("photon.bus",[](){return new BusPanel;});
     registerPluginPanel("photon.sequence",[](){return new SequencePanel;});
+    registerPluginPanel(PixelLayoutPanel::PanelId,[](){return new PixelLayoutPanel;});
     registerPluginPanel("photon.surface",[](){return new SurfacePanel;});
     registerPluginPanel("photon.properties",[](){return new PropertiesPanel;});
     registerPluginPanel("photon.routine",[](){return new RoutineEditPanel;});
@@ -294,6 +299,8 @@ void PluginFactory::init()
     registerNode(SavedGradientNode::info());
     registerNode(SavedPaletteNode::info());
     registerNode(PixelGraph::info());
+    registerNode(PixelsFromStripsNode::info());
+    registerNode(PixelsFromLayoutGroupNode::info());
     registerNode(CanvasSubGraphNode::info());
     registerNode(CanvasOutputNode::info());
     registerNode(CanvasFillNode::info());
@@ -303,6 +310,7 @@ void PluginFactory::init()
     registerNode(CanvasCompositeNode::info());
     registerNode(CanvasShapeNode::info());
     registerNode(CanvasTileNode::info());
+    registerNode(CanvasOffsetNode::info());
     registerNode(CanvasMaskNode::info());
     registerNode(CanvasWipeNode::info());
     registerNode(CanvasGradientNode::info());

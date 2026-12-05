@@ -1,6 +1,7 @@
 #ifndef PARAMETER_P_H
 #define PARAMETER_P_H
 
+#include <QMutex>
 #include "parameter.h"
 
 namespace keira
@@ -21,6 +22,11 @@ namespace keira
         Node *node = nullptr;
         QVector<Parameter*> inputParams;
         QVector<Parameter*> outputParams;
+        // Guards value: the GUI thread sets values (parameter widgets) while
+        // the eval thread reads and sets them. A QVariant holding shared data
+        // (a palette, a pixel list) isn't safe to assign while another thread
+        // copies it.
+        mutable QMutex valueMutex;
         QVariant value;
         QVariant defaultValue;
         int layoutOptions = LayoutNone;

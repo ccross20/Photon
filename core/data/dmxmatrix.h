@@ -1,5 +1,7 @@
 #ifndef PHOTON_DMXMATRIX_H
 #define PHOTON_DMXMATRIX_H
+#include <algorithm>
+#include <QStringList>
 #include "fixture/fixturechannel.h"
 
 namespace photon {
@@ -7,6 +9,50 @@ namespace photon {
 class DMXMatrix
 {
 public:
+    // The most universes the bus sizes a frame for. Each costs 512 bytes, and
+    // a frame is copied between nodes several times, so a stray universe
+    // number in the tens of thousands mustn't size it.
+    static constexpr uint MaxUniverses = 512;
+
+    // Parses a universe selection like "1-4, 11-22, 30" into sorted, distinct
+    // universe numbers (1-based). Empty text selects nothing in particular and
+    // gives an empty list. Sets *t_ok false on anything it can't read (a
+    // stray character, a range that runs backwards, a universe outside
+    // 1..63999, the sACN range) and returns an empty list.
+    static QVector<int> parseUniverses(const QString &t_text, bool *t_ok = nullptr)
+    {
+        QVector<int> universes;
+        bool ok = true;
+        const QStringList parts = t_text.split(',', Qt::SkipEmptyParts);
+        for(const QString &rawPart : parts)
+        {
+            const QString part = rawPart.trimmed();
+            if(part.isEmpty())
+                continue;
+            const QStringList ends = part.split('-');
+            bool firstOk = false;
+            bool lastOk = false;
+            const int first = ends.value(0).trimmed().toInt(&firstOk);
+            const int last = ends.size() == 2 ? ends[1].trimmed().toInt(&lastOk) : first;
+            if(ends.size() == 1)
+                lastOk = firstOk;
+            if(ends.size() > 2 || !firstOk || !lastOk || first < 1 || last > 63999 || last < first)
+            {
+                ok = false;
+                break;
+            }
+            for(int u = first; u <= last; ++u)
+                universes.append(u);
+        }
+        if(!ok)
+            universes.clear();
+        std::sort(universes.begin(), universes.end());
+        universes.erase(std::unique(universes.begin(), universes.end()), universes.end());
+        if(t_ok)
+            *t_ok = ok;
+        return universes;
+    }
+
     DMXMatrix(uint t_universeCount = 1, double t_currentTime = 0.0)
     {
         channels.resize(t_universeCount);
