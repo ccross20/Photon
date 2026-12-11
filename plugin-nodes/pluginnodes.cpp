@@ -55,6 +55,7 @@
 #include "pixel/pixellistrandomizenode.h"
 #include "pixel/pixellistsubsetnode.h"
 #include "pixel/pixellistintervalsubsetnode.h"
+#include "pixel/holidaylightsnode.h"
 #include "utils/djconnectornode.h"
 
 //inline void initPluginResource() { Q_INIT_RESOURCE(resources); }
@@ -121,6 +122,7 @@ bool PluginNodes::initialize(const PluginContext &context)
     photonApp->plugins()->registerNode(PixelListRandomizeNode::info());
     photonApp->plugins()->registerNode(PixelListSubsetNode::info());
     photonApp->plugins()->registerNode(PixelListIntervalSubsetNode::info());
+    photonApp->plugins()->registerNode(HolidayLightsNode::info());
     photonApp->plugins()->registerNode(DJConnectorNode::info());
 
     return true;

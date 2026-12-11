@@ -88,6 +88,7 @@ add_library(plugin-nodes SHARED ${SOURCES}
     pixel/pixellistrandomizenode.h pixel/pixellistrandomizenode.cpp
     pixel/pixellistsubsetnode.h pixel/pixellistsubsetnode.cpp
     pixel/pixellistintervalsubsetnode.h pixel/pixellistintervalsubsetnode.cpp
+    pixel/holidaylightsnode.h pixel/holidaylightsnode.cpp
     math/remapvaluenode.h math/remapvaluenode.cpp
     utils/djconnectornode.h utils/djconnectornode.cpp
     fixture/scatterbeams.h fixture/scatterbeams.cpp
